@@ -11,6 +11,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { DemoDocumentKind } from '../../engine/samples.js';
+import { PdfImportProgress } from '../../engine/pdf-import.js';
 import { Translations } from '../i18n.js';
 
 export interface FilmstripPageItem {
@@ -27,6 +28,7 @@ interface FilmstripProps {
   t: Translations;
   pages: FilmstripPageItem[];
   activePageId: string | null;
+  pdfImportProgress?: PdfImportProgress | null;
   onSelectPage: (id: string) => void;
   onUploadFiles: (files: FileList | File[]) => void;
   onLoadDemo: (kind: DemoDocumentKind) => void;
@@ -41,6 +43,7 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
   t,
   pages,
   activePageId,
+  pdfImportProgress,
   onSelectPage,
   onUploadFiles,
   onLoadDemo,
@@ -89,9 +92,10 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept="image/png,image/jpeg,image/webp,application/pdf,.pdf"
           multiple
           hidden
+          data-testid="file-upload-input"
           onChange={(e) => {
             if (e.target.files && e.target.files.length > 0) {
               onUploadFiles(e.target.files);
@@ -105,6 +109,41 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
         </div>
         <div className="drop-zone-sub">{t.dropHint}</div>
       </div>
+
+      {pdfImportProgress && (
+        <div className="pdf-progress-card" data-testid="pdf-import-progress">
+          <div className="pdf-progress-head">
+            <span className="pdf-progress-label">
+              {t.pdfImportingLabel
+                .replace('{cur}', String(pdfImportProgress.currentPage))
+                .replace('{total}', String(pdfImportProgress.totalPages))}
+            </span>
+            <span className="mono pdf-progress-pct">
+              {Math.round(
+                (pdfImportProgress.currentPage /
+                  Math.max(1, pdfImportProgress.totalPages)) *
+                  100
+              )}
+              %
+            </span>
+          </div>
+          <div className="pdf-progress-track">
+            <div
+              className="pdf-progress-fill"
+              style={{
+                width: `${Math.min(
+                  100,
+                  Math.round(
+                    (pdfImportProgress.currentPage /
+                      Math.max(1, pdfImportProgress.totalPages)) *
+                      100
+                  )
+                )}%`
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="demo-strip">
         <div className="demo-strip-label">{t.demosHeading}</div>

@@ -149,7 +149,11 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
   const handlePointerDown = (e: React.PointerEvent) => {
     const pt = getNormPt(e);
     if (!pt) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore non-active pointer capture cleanly
+    }
     setDraftRect({ x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y });
   };
 
@@ -275,9 +279,10 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
           background: 'var(--surface)',
           borderBottom: '1px solid var(--hairline)',
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 12
+          gap: 8
         }}
       >
         <span>{t.composerHint}</span>

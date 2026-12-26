@@ -45,9 +45,10 @@ export const PerspectiveOverlay: React.FC<PerspectiveOverlayProps> = ({
   useEffect(() => {
     const updateFit = () => {
       const vp = vpRef.current;
-      if (!vp) return;
-      const availW = Math.max(260, vp.clientWidth - 64);
-      const availH = Math.max(260, vp.clientHeight - 56);
+      if (!vp || vp.clientWidth === 0 || vp.clientHeight === 0) return;
+      const isCompact = vp.clientWidth <= 500;
+      const availW = Math.max(200, vp.clientWidth - (isCompact ? 32 : 64));
+      const availH = Math.max(200, vp.clientHeight - (isCompact ? 32 : 56));
       const scale = Math.min(availW / rawImage.width, availH / rawImage.height);
       setFitDims({
         w: Math.round(rawImage.width * scale),
@@ -185,6 +186,8 @@ export const PerspectiveOverlay: React.FC<PerspectiveOverlayProps> = ({
           background: 'var(--surface)',
           borderBottom: '1px solid var(--hairline)',
           display: 'flex',
+          flexWrap: 'wrap',
+          gap: 6,
           justifyContent: 'space-between',
           alignItems: 'center'
         }}
@@ -268,7 +271,11 @@ export const PerspectiveOverlay: React.FC<PerspectiveOverlayProps> = ({
                 transform={`translate(${pt.x}, ${pt.y})`}
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  (e.currentTarget as unknown as HTMLElement).setPointerCapture?.(e.pointerId);
+                  try {
+                    (e.currentTarget as unknown as HTMLElement).setPointerCapture?.(e.pointerId);
+                  } catch {
+                    // Ignore non-active pointer capture cleanly
+                  }
                   setDragIdx(idx);
                 }}
               >

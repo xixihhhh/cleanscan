@@ -4,7 +4,15 @@ export interface Translations {
   brandName: string;
   brandSub: string;
   offlineBadge: string;
+  offlineBadgeShort: string;
   offlineTooltip: string;
+  privacyPopoverTitle: string;
+  privacyUploadedLabel: string;
+  privacyExternalLabel: string;
+  privacyLocalAssetsLabel: string;
+  privacyNetOnline: string;
+  privacyNetOffline: string;
+  privacyAirplaneTip: string;
   installAppBtn: string;
   pwaInstalledBadge: string;
   pwaModalTitle: string;
@@ -20,9 +28,16 @@ export interface Translations {
   pwaGuideZipDesc: string;
   pwaInstalledToast: string;
   modeCompare: string;
+  modeCompareShort: string;
   modePerspective: string;
+  modePerspectiveShort: string;
   modeComposer: string;
+  modeComposerShort: string;
   exportPdf: string;
+  exportPdfShort: string;
+  mobileTabCanvas: string;
+  mobileTabControls: string;
+  mobileTabPages: string;
   shortcutsTitle: string;
   shortcutsBtn: string;
   themeToggle: string;
@@ -32,6 +47,9 @@ export interface Translations {
   dropOrUpload: string;
   dropHint: string;
   pasteHint: string;
+  pdfImportingLabel: string;
+  pdfImportedToast: string;
+  pdfImportErrorToast: string;
   demosHeading: string;
   demoExam: string;
   demoContract: string;
@@ -162,8 +180,16 @@ export const DICTIONARY: Record<Locale, Translations> = {
   zh: {
     brandName: 'CleanScan',
     brandSub: '净扫台',
-    offlineBadge: '100% 本地离线',
-    offlineTooltip: '所有像素算法在浏览器本地内存运行，零云端上传、零水印',
+    offlineBadge: '100% 纯本地离线',
+    offlineBadgeShort: '纯本地',
+    offlineTooltip: '点击查看实时隐私审计：所有像素算法在浏览器本地内存运行，零云端上传、零水印',
+    privacyPopoverTitle: '实时零上传隐私审计',
+    privacyUploadedLabel: '已上传流量',
+    privacyExternalLabel: '外部请求数',
+    privacyLocalAssetsLabel: '本地静态资源',
+    privacyNetOnline: '当前在线',
+    privacyNetOffline: '已断网 · 离线验证',
+    privacyAirplaneTip: '建议现在直接开启飞行模式或断开 Wi-Fi，再拖入你的试卷或合同验证 100% 纯本地运行。',
     installAppBtn: '安装离线桌面版',
     pwaInstalledBadge: '已作为离线应用运行',
     pwaModalTitle: '安装 CleanScan 净扫台离线桌面版',
@@ -176,20 +202,30 @@ export const DICTIONARY: Record<Locale, Translations> = {
     pwaGuideSafariTitle: 'Safari (macOS / iOS)',
     pwaGuideSafariDesc: 'macOS 点击「文件 → 添加到程序坞」；iOS 点击底部分享按钮选择「添加到主屏幕」。',
     pwaGuideZipTitle: '无网机房 / 本地 CLI',
-    pwaGuideZipDesc: '也可以运行 npx cleanscan serve 或下载 Release 离线压缩包在局域网永久使用。',
+    pwaGuideZipDesc: '也可以运行 npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan serve 或下载 Release 离线压缩包在局域网永久使用。',
     pwaInstalledToast: 'CleanScan 已成功安装为本地离线应用',
     modeCompare: '去手写对照',
+    modeCompareShort: '去手写对照',
     modePerspective: '四点透视校正',
+    modePerspectiveShort: '透视校正',
     modeComposer: '错题拼版 A4',
+    modeComposerShort: '错题拼版',
     exportPdf: '导出 A4 PDF',
+    exportPdfShort: '导出 PDF',
+    mobileTabCanvas: '画布',
+    mobileTabControls: '参数',
+    mobileTabPages: '页面',
     shortcutsTitle: '键盘快捷键',
     shortcutsBtn: '快捷键',
     themeToggle: '切换深浅主题',
     langToggle: 'EN',
     pagesHeading: '文档队列',
-    dropOrUpload: '拖入图片或点击添加',
-    dropHint: '支持 PNG / JPG / WebP 多页批量导入',
+    dropOrUpload: '拖入图片 / PDF 或点击添加',
+    dropHint: '支持 PNG / JPG / WebP 与多页 PDF 本地导入',
     pasteHint: '也支持 Ctrl/Cmd + V 直接粘贴截图',
+    pdfImportingLabel: '正在本地解析 PDF · 第 {cur} / {total} 页',
+    pdfImportedToast: '已本地解析 PDF 共 {n} 页（2× 高清）',
+    pdfImportErrorToast: 'PDF 文件无法解析或已加密，请确认后重试',
     demosHeading: '内置仿真样张',
     demoExam: '高三数学周测卷',
     demoContract: '红章商务合同',
@@ -313,7 +349,15 @@ export const DICTIONARY: Record<Locale, Translations> = {
     brandName: 'CleanScan',
     brandSub: 'Archival Studio',
     offlineBadge: '100% Offline Local',
-    offlineTooltip: 'All pixel-level CV algorithms execute strictly inside local browser RAM — zero network uploads, zero watermarks.',
+    offlineBadgeShort: 'Local',
+    offlineTooltip: 'Click to inspect live zero-upload privacy audit — all CV runs strictly in local browser RAM.',
+    privacyPopoverTitle: 'Live Zero-Upload Privacy Audit',
+    privacyUploadedLabel: 'Uploaded Bytes',
+    privacyExternalLabel: 'External Requests',
+    privacyLocalAssetsLabel: 'Local App Assets',
+    privacyNetOnline: 'Online',
+    privacyNetOffline: 'Offline · Verified',
+    privacyAirplaneTip: 'Try turning on Airplane Mode right now before dropping your exam/contract',
     installAppBtn: 'Install Offline App',
     pwaInstalledBadge: 'Running as Offline App',
     pwaModalTitle: 'Install CleanScan Offline Desktop App',
@@ -326,20 +370,30 @@ export const DICTIONARY: Record<Locale, Translations> = {
     pwaGuideSafariTitle: 'Safari (macOS / iOS)',
     pwaGuideSafariDesc: 'On macOS choose File → Add to Dock; on iOS tap Share → Add to Home Screen.',
     pwaGuideZipTitle: 'Air-Gapped Local Server / CLI',
-    pwaGuideZipDesc: 'Run "npx cleanscan serve" or unzip the standalone offline archive from GitHub Releases.',
+    pwaGuideZipDesc: 'Run "npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan serve" or unzip the standalone offline archive from GitHub Releases.',
     pwaInstalledToast: 'CleanScan installed as an offline desktop app',
     modeCompare: 'Handwriting & Split',
+    modeCompareShort: 'Erase & Split',
     modePerspective: '4-Corner Unwarp',
+    modePerspectiveShort: '4-Corner',
     modeComposer: 'Mistake A4 Composer',
+    modeComposerShort: 'A4 Composer',
     exportPdf: 'Export A4 PDF',
+    exportPdfShort: 'PDF',
+    mobileTabCanvas: 'Canvas',
+    mobileTabControls: 'Controls',
+    mobileTabPages: 'Pages',
     shortcutsTitle: 'Keyboard Shortcuts',
     shortcutsBtn: 'Keys',
     themeToggle: 'Toggle Light / Obsidian Theme',
     langToggle: '中文',
     pagesHeading: 'Document Queue',
-    dropOrUpload: 'Drop or add images',
-    dropHint: 'Batch PNG / JPG / WebP supported',
+    dropOrUpload: 'Drop or add images / PDF',
+    dropHint: 'Batch PNG / JPG / WebP & multi-page PDF',
     pasteHint: 'Or press Ctrl/Cmd + V to paste',
+    pdfImportingLabel: 'Rasterizing PDF locally · Page {cur} / {total}',
+    pdfImportedToast: 'Imported {n} PDF page(s) locally at 2× scale',
+    pdfImportErrorToast: 'Unable to parse PDF file (corrupted or encrypted)',
     demosHeading: 'Procedural Samples',
     demoExam: 'Math Exam Sheet',
     demoContract: 'Stamped Contract',

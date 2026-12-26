@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   Download,
   FileDown,
   Grid2x2,
   Keyboard,
+  Layers,
   Moon,
   ScanLine,
+  Sliders,
   SlidersHorizontal,
   Sun
 } from 'lucide-react';
@@ -16,6 +19,7 @@ import {
   CropBox,
   DEFAULT_SCAN_OPTIONS,
   PRESET_OPTIONS,
+  PdfImportProgress,
   PdfPageInput,
   ProcessingStats,
   QuadDetectionResult,
@@ -30,7 +34,9 @@ import {
   cropImage,
   detectDocumentQuadAdvanced,
   generateRealisticDemo,
+  isPdfFile,
   pushBrushStroke,
+  rasterizePdfFile,
   redoBrushStroke,
   rotateImage90,
   runScanPipeline,
@@ -45,6 +51,13 @@ import {
   triggerDownload
 } from './canvasUtils.js';
 import { DICTIONARY, Locale } from './i18n.js';
+import { detectBrowserInitialLang } from './lang.js';
+import {
+  PrivacyAuditCollector,
+  PrivacyAuditSnapshot,
+  createPrivacyAuditCollector,
+  formatBytes
+} from './privacyAudit.js';
 import { BrandMark } from './components/BrandMark.js';
 import { Filmstrip } from './components/Filmstrip.js';
 import {
@@ -60,6 +73,7 @@ import {
 } from './components/InspectorPanel.js';
 import { ShortcutsModal } from './components/ShortcutsModal.js';
 import { PwaInstallModal } from './components/PwaInstallModal.js';
+import { PrivacyAuditPopover } from './components/PrivacyAuditPopover.js';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -68,6 +82,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 type StudioMode = 'compare' | 'perspective' | 'composer';
 type ThemeMode = 'light' | 'dark';
+type MobileTab = 'canvas' | 'controls' | 'pages';
 
 interface DocumentPage {
   id: string;
@@ -169,25 +184,25 @@ export const App: React.FC = () => {
     // Allow URL query override for headless screenshots & deep-linking (?theme=dark&lang=en&mode=composer&page=1)
     const params = new URLSearchParams(window.location.search);
     const qTheme = params.get('theme');
-    const qLang = params.get('lang');
     return {
       ...prefs,
+      hadStoredLocale: Boolean(prefs.locale),
       theme: (qTheme === 'dark' || qTheme === 'light'
         ? qTheme
         : prefs.theme ?? 'light') as ThemeMode,
-      locale: (qLang === 'en' || qLang === 'zh'
-        ? qLang
-        : prefs.locale ?? 'zh') as Locale
+      locale: detectBrowserInitialLang(prefs.locale)
     };
   }, []);
 
   const [locale, setLocale] = useState<Locale>(initialPrefs.locale);
+  const persistLocaleRef = useRef<boolean>(initialPrefs.hadStoredLocale);
   const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme);
   const [mode, setMode] = useState<StudioMode>(() => {
     const m = new URLSearchParams(window.location.search).get('mode');
     if (m === 'perspective' || m === 'composer' || m === 'compare') return m;
     return 'compare';
   });
+  const [mobileTab, setMobileTab] = useState<MobileTab>('canvas');
 
   const [pages, setPages] = useState<DocumentPage[]>([]);
   const [activePageId, setActivePageId] = useState<string | null>(null);
@@ -198,6 +213,19 @@ export const App: React.FC = () => {
   const [holdingSpace, setHoldingSpace] = useState<boolean>(false);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
   const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
+  const [showPrivacyPopover, setShowPrivacyPopover] = useState<boolean>(false);
+  const [pdfImportProgress, setPdfImportProgress] =
+    useState<PdfImportProgress | null>(null);
+  const privacyCollectorRef = useRef<PrivacyAuditCollector | null>(null);
+  const [privacySnapshot, setPrivacySnapshot] = useState<PrivacyAuditSnapshot>({
+    uploadedBytes: 0,
+    externalRequests: 0,
+    sameOriginAssets: 0,
+    externalUrls: [],
+    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    observerActive: false,
+    lastUpdatedAt: Date.now()
+  });
   const [deferredInstallPrompt, setDeferredInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isPwaInstalled, setIsPwaInstalled] = useState<boolean>(() => {
@@ -239,8 +267,30 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
-    savePersistedPrefs({ locale, theme, customPresets, composerOpts });
+    const nextPrefs: PersistedPrefs = { theme, customPresets, composerOpts };
+    if (persistLocaleRef.current) {
+      nextPrefs.locale = locale;
+    }
+    savePersistedPrefs(nextPrefs);
   }, [locale, theme, customPresets, composerOpts]);
+
+  const toggleLocale = useCallback(() => {
+    persistLocaleRef.current = true;
+    setLocale((l) => (l === 'zh' ? 'en' : 'zh'));
+  }, []);
+
+  // Mount live PerformanceObserver-backed privacy audit collector
+  useEffect(() => {
+    const collector = createPrivacyAuditCollector();
+    privacyCollectorRef.current = collector;
+    setPrivacySnapshot(collector.getSnapshot());
+    const unsub = collector.subscribe((snap) => setPrivacySnapshot(snap));
+    return () => {
+      unsub();
+      collector.destroy();
+      privacyCollectorRef.current = null;
+    };
+  }, []);
 
   // Listen to PWA install prompt & Service Worker readiness
   useEffect(() => {
@@ -395,13 +445,61 @@ export const App: React.FC = () => {
 
   const handleUploadFiles = useCallback(
     async (files: FileList | File[]) => {
-      const list = Array.from(files).filter((f) =>
-        f.type.startsWith('image/')
+      const list = Array.from(files).filter(
+        (f) => f.type.startsWith('image/') || isPdfFile(f)
       );
       if (list.length === 0) return;
 
       const added: DocumentPage[] = [];
+      let pdfPagesAdded = 0;
+
       for (const file of list) {
+        if (isPdfFile(file)) {
+          try {
+            setPdfImportProgress({
+              currentPage: 1,
+              totalPages: 1,
+              fileName: file.name
+            });
+            const rasterized = await rasterizePdfFile(file, {
+              scale: 2,
+              onProgress: (prog) => {
+                setPdfImportProgress({ ...prog, fileName: file.name });
+              }
+            });
+            const baseName = file.name.replace(/\.pdf$/i, '') || 'PDF';
+            for (const page of rasterized) {
+              const detected = detectDocumentQuadAdvanced(page.image);
+              const id = `pdf-${Date.now()}-${page.pageNumber}-${Math.random().toString(36).slice(2, 5)}`;
+              const label =
+                page.totalPages > 1
+                  ? `${baseName} · P${String(page.pageNumber).padStart(2, '0')}`
+                  : baseName;
+              added.push(
+                buildProcessedPage(
+                  id,
+                  label,
+                  page.image,
+                  { ...DEFAULT_SCAN_OPTIONS },
+                  'contract',
+                  detected.quad,
+                  undefined,
+                  'auto',
+                  [],
+                  undefined,
+                  detected
+                )
+              );
+              pdfPagesAdded++;
+            }
+          } catch {
+            notify(DICTIONARY[locale].pdfImportErrorToast);
+          } finally {
+            setPdfImportProgress(null);
+          }
+          continue;
+        }
+
         try {
           const rgba = await fileToRgbaImage(file);
           const detected = detectDocumentQuadAdvanced(rgba);
@@ -429,7 +527,19 @@ export const App: React.FC = () => {
       if (added.length > 0) {
         setPages((prev) => [...prev, ...added]);
         setActivePageId(added[0].id);
-        notify(`+${added.length} ${locale === 'zh' ? '页已载入本地内存' : 'page(s) loaded locally'}`);
+        setMobileTab('canvas');
+        if (pdfPagesAdded > 0 && pdfPagesAdded === added.length) {
+          notify(
+            DICTIONARY[locale].pdfImportedToast.replace(
+              '{n}',
+              String(pdfPagesAdded)
+            )
+          );
+        } else {
+          notify(
+            `+${added.length} ${locale === 'zh' ? '页已载入本地内存' : 'page(s) loaded locally'}`
+          );
+        }
       }
     },
     [locale, notify]
@@ -481,6 +591,7 @@ export const App: React.FC = () => {
       setPages((prev) => [...prev, page]);
       setActivePageId(page.id);
       setMode('compare');
+      setMobileTab('canvas');
     },
     [locale]
   );
@@ -652,7 +763,7 @@ export const App: React.FC = () => {
       else if (e.key === '[') setBrushRadius((r) => Math.max(0.01, Number((r - 0.005).toFixed(3))));
       else if (e.key === ']') setBrushRadius((r) => Math.min(0.07, Number((r + 0.005).toFixed(3))));
       else if (e.key.toLowerCase() === 't') setTheme((th) => (th === 'light' ? 'dark' : 'light'));
-      else if (e.key.toLowerCase() === 'l') setLocale((lc) => (lc === 'zh' ? 'en' : 'zh'));
+      else if (e.key.toLowerCase() === 'l') toggleLocale();
       else if (e.key === 'ArrowUp' && activePage && pages.length > 1) {
         e.preventDefault();
         const idx = pages.findIndex((p) => p.id === activePage.id);
@@ -674,7 +785,7 @@ export const App: React.FC = () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [activePage, pages, mode, showShortcuts, showInstallModal, reprocessPage, handleExportAllPdf]);
+  }, [activePage, pages, mode, showShortcuts, showInstallModal, reprocessPage, handleExportAllPdf, toggleLocale]);
 
   const cleanedPagesMap = useMemo(() => {
     const m: Record<string, RGBAImage> = {};
@@ -735,15 +846,48 @@ export const App: React.FC = () => {
         </nav>
 
         <div className="top-actions">
-          <div className="offline-pill" title={t.offlineTooltip}>
-            <span className="offline-dot" />
-            <span>{t.offlineBadge}</span>
+          <div className="privacy-pill-anchor">
+            <button
+              type="button"
+              className={`offline-pill offline-pill-btn ${showPrivacyPopover ? 'active' : ''}`}
+              title={t.offlineTooltip}
+              aria-expanded={showPrivacyPopover}
+              aria-haspopup="dialog"
+              data-testid="privacy-audit-btn"
+              onClick={() => {
+                privacyCollectorRef.current?.refresh();
+                setShowPrivacyPopover((v) => !v);
+              }}
+            >
+              <span className="offline-dot" />
+              <span className="offline-label-desktop">{t.offlineBadge}</span>
+              <span className="offline-label-mobile mono">
+                {t.offlineBadgeShort} · {formatBytes(privacySnapshot.uploadedBytes)}
+              </span>
+              <ChevronDown
+                size={11}
+                className="offline-chevron"
+                style={{
+                  transform: showPrivacyPopover ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 140ms ease'
+                }}
+              />
+            </button>
+
+            {showPrivacyPopover && (
+              <PrivacyAuditPopover
+                t={t}
+                snapshot={privacySnapshot}
+                swReady={swReady}
+                onClose={() => setShowPrivacyPopover(false)}
+              />
+            )}
           </div>
 
           {!isPwaInstalled && (
             <button
               type="button"
-              className="icon-btn install-btn"
+              className="icon-btn install-btn desktop-only-btn"
               onClick={() => void handleInstallClick()}
               title={t.installAppBtn}
               data-testid="pwa-install-btn"
@@ -756,8 +900,9 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="icon-btn"
-            onClick={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
+            onClick={toggleLocale}
             title="Switch Language"
+            data-testid="lang-toggle-btn"
           >
             {t.langToggle}
           </button>
@@ -774,7 +919,7 @@ export const App: React.FC = () => {
 
           <button
             type="button"
-            className="icon-btn"
+            className="icon-btn desktop-only-btn"
             onClick={() => setShowShortcuts(true)}
             title={t.shortcutsTitle}
           >
@@ -787,15 +932,47 @@ export const App: React.FC = () => {
             className="primary-cta"
             disabled={pages.length === 0}
             onClick={() => void handleExportAllPdf()}
+            data-testid="top-export-pdf-btn"
           >
             <FileDown size={14} />
-            <span>{t.exportPdf}</span>
+            <span className="cta-label-desktop">{t.exportPdf}</span>
+            <span className="cta-label-mobile">{t.exportPdfShort}</span>
           </button>
         </div>
       </header>
 
-      {/* Main 3-Column Studio Grid */}
-      <main className="workspace-grid">
+      {/* Mobile Compact Workflow Mode Switcher (visible < 900px on Canvas tab) */}
+      {mobileTab === 'canvas' && (
+        <div className="mobile-mode-bar" aria-label="Mobile studio workflows">
+          <button
+            type="button"
+            className={`mobile-mode-pill ${mode === 'compare' ? 'active' : ''}`}
+            onClick={() => setMode('compare')}
+          >
+            {mode === 'compare' && <span className="mode-tab-dot" />}
+            <span>{t.modeCompareShort}</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-mode-pill ${mode === 'perspective' ? 'active' : ''}`}
+            onClick={() => setMode('perspective')}
+          >
+            {mode === 'perspective' && <span className="mode-tab-dot" />}
+            <span>{t.modePerspectiveShort}</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-mode-pill ${mode === 'composer' ? 'active' : ''}`}
+            onClick={() => setMode('composer')}
+          >
+            {mode === 'composer' && <span className="mode-tab-dot" />}
+            <span>{t.modeComposerShort}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Main 3-Column Studio Grid (switches cleanly to single active pane on < 900px) */}
+      <main className="workspace-grid" data-mobile-tab={mobileTab}>
         {/* Left Batch Filmstrip */}
         <Filmstrip
           t={t}
@@ -809,7 +986,11 @@ export const App: React.FC = () => {
             elapsedMs: p.stats.elapsedMs
           }))}
           activePageId={activePage?.id ?? null}
-          onSelectPage={(id) => setActivePageId(id)}
+          pdfImportProgress={pdfImportProgress}
+          onSelectPage={(id) => {
+            setActivePageId(id);
+            setMobileTab('canvas');
+          }}
           onUploadFiles={(files) => void handleUploadFiles(files)}
           onLoadDemo={handleLoadDemo}
           onMovePage={(id, dir) => {
@@ -895,7 +1076,37 @@ export const App: React.FC = () => {
         />
 
         {/* Center Archival Lightbox Stage */}
-        <section className="stage-column">
+        <section
+          className="stage-column"
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes('Files')) {
+              e.preventDefault();
+            }
+          }}
+          onDrop={(e) => {
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+              e.preventDefault();
+              void handleUploadFiles(e.dataTransfer.files);
+            }
+          }}
+        >
+          {pdfImportProgress && (
+            <div className="stage-pdf-banner">
+              <span>
+                {t.pdfImportingLabel
+                  .replace('{cur}', String(pdfImportProgress.currentPage))
+                  .replace('{total}', String(pdfImportProgress.totalPages))}
+              </span>
+              <span className="mono">
+                {Math.round(
+                  (pdfImportProgress.currentPage /
+                    Math.max(1, pdfImportProgress.totalPages)) *
+                    100
+                )}
+                %
+              </span>
+            </div>
+          )}
           {!activePage ? (
             <div className="stage-viewport">
               <div style={{ textAlign: 'center', maxWidth: 340 }}>
@@ -1056,7 +1267,7 @@ export const App: React.FC = () => {
                   <span className="status-chip">
                     {t.metricErased}: {totalErasedPct}
                   </span>
-                  <span className="status-chip">
+                  <span className="status-chip status-desktop-only">
                     {t.metricUniformity}:{' '}
                     {Math.round(activePage.stats.illuminationUniformityBefore * 100)}% →{' '}
                     {Math.round(activePage.stats.illuminationUniformityAfter * 100)}%
@@ -1070,7 +1281,7 @@ export const App: React.FC = () => {
                 </>
               )}
             </div>
-            <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+            <span className="status-desktop-only" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
               {t.metricLocalRam}
             </span>
           </div>
@@ -1145,6 +1356,44 @@ export const App: React.FC = () => {
           }}
         />
       </main>
+
+      {/* Mobile Fixed Bottom Segmented Navigation Bar (< 900px only) */}
+      <nav
+        className="mobile-bottom-nav"
+        aria-label="Mobile workspace navigation"
+        data-testid="mobile-bottom-nav"
+      >
+        <button
+          type="button"
+          className={`mobile-nav-btn ${mobileTab === 'canvas' ? 'active' : ''}`}
+          onClick={() => setMobileTab('canvas')}
+          data-testid="mobile-nav-canvas"
+        >
+          <SlidersHorizontal size={16} />
+          <span>{t.mobileTabCanvas}</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${mobileTab === 'controls' ? 'active' : ''}`}
+          onClick={() => setMobileTab('controls')}
+          data-testid="mobile-nav-controls"
+        >
+          <Sliders size={16} />
+          <span>{t.mobileTabControls}</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${mobileTab === 'pages' ? 'active' : ''}`}
+          onClick={() => setMobileTab('pages')}
+          data-testid="mobile-nav-pages"
+        >
+          <span className="mobile-nav-icon-wrap">
+            <Layers size={16} />
+            <span className="mobile-nav-badge mono">{pages.length}</span>
+          </span>
+          <span>{t.mobileTabPages}</span>
+        </button>
+      </nav>
 
       {showShortcuts && (
         <ShortcutsModal t={t} onClose={() => setShowShortcuts(false)} />

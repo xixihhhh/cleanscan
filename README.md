@@ -17,7 +17,7 @@
 
 <br />
 
-<img src="docs/assets/demo.gif" alt="CleanScan v0.2.0 Interactive Demo — Split Curtain, Manual Brush Undo/Redo, Sobel Auto-Detect Corners & Red Seal Protection" width="100%" />
+<img src="docs/assets/demo.gif" alt="CleanScan Interactive Demo — Split Curtain, Manual Brush Undo/Redo, Sobel Auto-Detect Corners & Red Seal Protection" width="100%" />
 
 *Live interactive recording: sliding the archival split curtain across a shadowed math exam → manual `Erase Mark` retouch brush with Undo/Redo → 1-click Sobel `Auto-Detect Corners` on a skewed contract → Obsidian Dark Mode with automatic red official seal protection.*
 
@@ -68,14 +68,19 @@ No fake CSS filters. Every stage operates directly on raw `Uint8ClampedArray` RG
 | **`src/engine/perspective.ts`** | Exact 3×3 planar homography solver via partial-pivoting Gaussian elimination + bilinear backward pixel warp | Flattens skewed photos into razor-straight `Auto`, `A4 Portrait`, `A4 Landscape`, or `US Letter` documents |
 | **`src/engine/composer.ts`** | Multi-crop 2D flow composer with embedded pure-TS 5×7 archival bitmap renderer | Lays out selected mistake regions with margins, headers & `01 / 02 / 03` badges onto ISO 216 A4 sheets (`2480×3508` @ 300 DPI) |
 | **`src/engine/pdf.ts`** | Pure-JS zero-dependency `%PDF-1.4` binary generator (`/DCTDecode` JPEG & lossless `/DeviceRGB`, exact `xref` offsets) | Exports watermark-free multi-page PDFs sized to exact ISO A4 (`595.28 × 841.89 pt`) |
+| **`src/engine/pdf-import.ts`** | Locally bundled `pdfjs-dist` Web Worker (zero external CDN, precached in `sw.js`) + 2× high-DPI white-backdrop page rasterizer | Drop any multi-page scanned exam booklet or contract `.pdf` directly into the Document Queue for full-booklet handwriting erasure & clean PDF re-export |
 
 ---
 
-## Desktop-Grade Web Studio Features
+## Desktop & Mobile Web Studio Features
 
+- **Multi-Page `.pdf` Input (100% Offline Local)**: Drop multi-page scanned exam booklets or contracts (`.pdf`, PNG, JPG, WebP) directly into the queue. Every page rasterizes locally at crisp **2× scale** using a locally bundled `pdfjs-dist` worker (zero external CDN, precached in `sw.js`), with live page-count progress and clean multi-page PDF re-export.
+- **Clickable Live Zero-Upload Privacy Audit**: Click the top **100% Offline Local** pill anytime to open a live `PerformanceObserver` audit popover verifying `Uploaded Bytes: 0 B · External Requests: 0` — plus a prompt to test in Airplane Mode before dropping sensitive exams or contracts.
+- **Automatic Browser Language Detection**: Automatically resolves `URL ?lang=zh|en` → `localStorage` → `navigator.language`, greeting Chinese users in Simplified Chinese and global users in English on first paint.
+- **Dedicated Mobile (`390×844`) Responsive Studio**: Below `900px`, switches cleanly to a fixed bottom segmented bar (**Canvas** | **Controls** | **Pages**) with touch-friendly split curtain dragging and a persistent top PDF export CTA.
 - **True Offline Installable PWA**: Open [xixihhhh.github.io/cleanscan](https://xixihhhh.github.io/cleanscan/) and click **Install Offline App** (`manifest.webmanifest` + cache-first `sw.js` Service Worker), or download the standalone offline ZIP from Releases. Launches cleanly even in Airplane Mode.
 - **Automatic Sobel 4-Corner Edge Detection**: 1-click **Auto-Detect Corners** in 4-Corner Unwarp finds skewed sheet corners via multi-channel Sobel contours and displays live confidence telemetry before applying 3×3 homography unwarp.
-- **Multi-Page Batch Filmstrip**: Drag-and-drop multiple PNG/JPG/WebP scans, paste screenshots directly with `Ctrl/Cmd + V`, reorder, rotate 90°, duplicate, or **Sync Settings to All Pages** in one click.
+- **Multi-Page Batch Filmstrip**: Drag-and-drop multiple PNG/JPG/WebP scans or multi-page PDFs, paste screenshots directly with `Ctrl/Cmd + V`, reorder, rotate 90°, duplicate, or **Sync Settings to All Pages** in one click.
 - **Interactive Manual Retouch Brush Studio**: Paint directly on the canvas with **Erase Mark** (clean stray smudges/pencil to pure paper white), **Protect Seal/Text** (lock arbitrary crimson stamps, signatures, or fine printed text against erasure), or **Restore Raw**, backed by full **Undo (`Ctrl/Cmd + Z`) & Redo (`Ctrl/Cmd + Shift + Z`)** history.
 - **4 Archival Presets + Custom Presets**: Built-in `Blank Exam`, `Contract + Seal`, `Notes Shadow Fix`, `Archival B&W`, plus `localStorage`-persisted custom presets and JSON scan recipe export/import (compatible with CLI `--config`).
 - **Full Bilingual UI (`简体中文` / `English`)** + **Warm Alabaster / Pure Obsidian Theme** + **Keyboard Shortcuts Modal (`?`)**.
@@ -85,24 +90,24 @@ No fake CSS filters. Every stage operates directly on raw `Uint8ClampedArray` RG
 
 ## CLI & Local Server
 
-Install or run directly with Node.js `>= 20`:
+Run directly with Node.js `>= 20` directly from the GitHub Release tarball (zero setup, no npm registry required):
 
 ```bash
 # Run built-in realistic demo (generates before/after PNGs + 2-page A4 PDF)
-npx cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf
 
 # Batch-clean a folder of shadowed exam sheets into a blank multi-page A4 PDF
-npx cleanscan scan ./raw-exams -o ./clean-exams --preset exam --pdf blank-exam.pdf
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan scan ./raw-exams -o ./clean-exams --preset exam --pdf blank-exam.pdf
 
 # Clean photographed contracts while protecting red official seals & auto-unwarping
-npx cleanscan scan ./contracts -o ./clean-contracts \
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan scan ./contracts -o ./clean-contracts \
   --preset contract --protect-seal --auto-unwarp --pdf archive.pdf
 
 # Compose cropped mistake screenshots onto a 300DPI 2-column A4 worksheet PDF
-npx cleanscan compose q1.png q2.png q3.png -o mistakes.pdf --dpi 300 --columns 2 --title "MATH REVIEW"
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan compose q1.png q2.png q3.png -o mistakes.pdf --dpi 300 --columns 2 --title "MATH REVIEW"
 
 # Self-host the 100% offline Web Studio locally on 127.0.0.1
-npx cleanscan serve --port 4173
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan serve --port 4173
 ```
 
 ### Using Studio Recipes in CLI
@@ -110,7 +115,7 @@ npx cleanscan serve --port 4173
 Export `cleanscan-recipe.json` from the Web Studio inspector and replay the exact same deterministic pixel pipeline across hundreds of files:
 
 ```bash
-npx cleanscan scan ./folder -o ./out --config ./cleanscan-recipe.json --pdf batch.pdf --json
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan scan ./folder -o ./out --config ./cleanscan-recipe.json --pdf batch.pdf --json
 ```
 
 ---
@@ -124,8 +129,8 @@ npm install
 
 npm run dev        # Local Vite dev studio
 npm run typecheck  # Strict TypeScript (Web + CLI)
-npm test           # 58 deterministic pixel-level CV, quad-detect, brush & CLI tests
-npm run build      # Build dist/ CLI + docs/ offline Web Studio
+npm test           # Deterministic pixel-level CV, PDF import, privacy audit, language & CLI tests
+npm run build      # Build dist/ CLI + docs/ offline Web Studio (with local pdf.js worker & PWA sw.js)
 ```
 
 ## Privacy Guarantee

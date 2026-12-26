@@ -17,7 +17,7 @@
 
 <br />
 
-<img src="docs/assets/demo.gif" alt="CleanScan 净扫台 v0.2.0 实机交互演示 — 拉帘去手写、手动修图笔刷撤销重做、Sobel 四角自动检测与红章保护" width="100%" />
+<img src="docs/assets/demo.gif" alt="CleanScan 净扫台实机交互演示 — 拉帘去手写、手动修图笔刷撤销重做、Sobel 四角自动检测与红章保护" width="100%" />
 
 *实机交互录屏：拉动试卷去手写对照帘 → 使用「擦除笔迹」手动笔刷涂抹与撤销/重做 → 切换红章合同并点击「自动检测四角」（Sobel 轮廓定位）一键展平 → 暗黑模式拉帘展示红章无损保护。*
 
@@ -31,7 +31,7 @@
 
 **净扫台（CleanScan）** 用纯 TypeScript 实现了真正的像素级计算机视觉引擎：
 - **网页工作台（GitHub Pages / 离线包）**：所有像素算法 100% 在本地浏览器内存中完成，断网可用，浏览器开发者工具可验证 **0 外部网络请求**。
-- **跨平台 CLI（`npx cleanscan`）**：无原生 C++ 编译依赖，支持 macOS / Linux / Windows 命令行批量去手写、拼版 A4 错题卷与本地自托管服务。
+- **跨平台 CLI（零配置 Release 直跑）**：无原生 C++ 编译依赖，直接通过 `npx -y --package <release-tgz> cleanscan` 在 macOS / Linux / Windows 上批量去手写、拼版 A4 错题卷与启动本地离线服务。
 
 ---
 
@@ -59,7 +59,7 @@
 
 ## 核心像素级视觉引擎（非假 CSS 滤镜）
 
-引擎位于 `src/engine/`，所有核心步骤均直接运算 RGBA 像素缓冲并通过 58 项 Vitest 像素级断言验证：
+引擎位于 `src/engine/`，所有核心步骤均直接运算 RGBA 像素缓冲并通过完整的 Vitest 像素级断言验证：
 
 | 模块 | 核心算法 | 解决的实际痛点 |
 | --- | --- | --- |
@@ -70,14 +70,19 @@
 | **`perspective.ts`** | 部分主元高斯消元 3×3 平面单应性矩阵求解 + 双线性逆向像素重采样 | 将歪斜拍摄的合同或试卷一键展平为方正 `自适应` / `A4 竖版` / `A4 横版` / `Letter` 平面 |
 | **`composer.ts`** | 多页错题裁剪 + 自动流式/双栏 A4 排版 + 内置纯 TS 点阵标号渲染 | 自动生成带页眉、题号与留白作答区的 150/300 DPI 标准 A4 错题本 |
 | **`pdf.ts`** | 零依赖纯 JS `%PDF-1.4` 二进制生成器（支持 JPEG `/DCTDecode` 与无损 `/DeviceRGB`） | 导出精确 ISO A4 物理尺寸（`595.28 × 841.89 pt`）的多页无水印 PDF |
+| **`pdf-import.ts`** | 本地打包 `pdfjs-dist` Web Worker（零外部 CDN，已写入 `sw.js` 离线预缓存）+ 2× 高清白底逐页光栅化 | 直接拖入多页扫描版试卷或合同 `.pdf`，按页导入文档队列，整本批量擦除手写后再导出纯净 A4 PDF |
 
 ---
 
-## 桌面级工作台交互能力
+## 桌面与移动端工作台交互能力
 
+- **多页 `.pdf` 原生本地导入（零外部 CDN）**：直接拖入扫描版整本试卷或合同 `.pdf`，通过内置于 `docs/studio-assets/` 与 `sw.js` 缓存的本地 `pdfjs-dist` Worker 以 **2× 高清比例**逐页解析进文档队列（带实时页数进度条），一键整本去手写并重新导出纯净 A4 PDF。
+- **可点击的实时零上传隐私审计浮层**：点击顶部「100% 纯本地离线」胶囊即可展开由 `PerformanceObserver` 驱动的实时审计面板，直观展示 `已上传流量: 0 B · 外部请求数: 0`，并提示用户先开飞行模式再拖入试卷/合同验证纯本地运行。
+- **浏览器语言自动识别**：严格按 `URL ?lang=zh|en` → `localStorage` → `navigator.language` 顺序自动切换，小红书/微信等中文环境打开即显示 100% 简体中文，海外浏览器自动进入英文界面。
+- **手机端 `390×844` 专属响应式体验**：`< 900px` 自动切换为底部三栏分段导航（**画布** | **参数** | **页面**），保留顺滑触控拉帘对照与顶部一键导出 PDF 按钮，0 横向溢出。
 - **真正可安装的离线桌面版 PWA**：点击顶部「安装离线桌面版」，内置 Cache-First Service Worker (`sw.js`) 与 `manifest.webmanifest`，飞行模式下也能离线秒开。
 - **Sobel 纸张四角自动检测**：在「四点透视校正」中一键点击「自动检测四角」，通过多通道 Sobel 轮廓算法自动贴合歪斜纸边并实时显示置信度，随后 3×3 单应性展平。
-- **批量文档队列**：支持多图拖拽导入、`Ctrl/Cmd + V` 剪贴板直接粘贴、上下排序、90° 旋转、复制、以及一键「同步当前参数至全部页」。
+- **批量文档队列**：支持多图与多页 PDF 拖拽导入、`Ctrl/Cmd + V` 剪贴板直接粘贴、上下排序、90° 旋转、复制、以及一键「同步当前参数至全部页」。
 - **交互式手动修图笔刷（含撤销/重做）**：在主画布上直接使用 **擦除笔迹**（消除顽固污渍或铅笔残影）、**保护印章/文字**（锁定任意红章、签名或细线印刷文字不被擦除）与 **还原原图**，支持笔刷实时预览圈以及完整 **撤销 (`Ctrl/Cmd + Z`) / 重做 (`Ctrl/Cmd + Shift + Z`)**。
 - **场景预设与配方复用**：内置 `试卷还原空白`、`合同保红章`、`笔记去阴影`、`档案黑白` 4 套预设，支持 `localStorage` 保存自定义预设，并可导出/导入与 CLI 通用的 JSON 配方文件。
 - **完整快捷键系统**：按 `?` 打开快捷键面板（`Space` 按住对比原图、`1/2/3` 切工作模式、`[`/`]` 调笔刷、`Ctrl/Cmd+E` 导出 PDF、`T` 切深浅主题、`L` 切中英文）。
@@ -86,24 +91,24 @@
 
 ## 命令行 CLI 与本地离线服务
 
-需要 Node.js `>= 20`：
+需要 Node.js `>= 20`，直接从 GitHub Release 离线包免安装运行（零 404，无需 npm 源）：
 
 ```bash
 # 生成内置高仿真样张并演示清洗与 2 页 A4 PDF 导出
-npx cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf
 
 # 批量擦除整个目录的试卷手写与阴影，输出空白 A4 PDF
-npx cleanscan scan ./raw-exams -o ./clean-exams --preset exam --pdf blank-exam.pdf
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan scan ./raw-exams -o ./clean-exams --preset exam --pdf blank-exam.pdf
 
 # 批量处理拍摄的合同：自动识别纸边展平 + 保护红章 + 导出归档 PDF
-npx cleanscan scan ./contracts -o ./clean-contracts \
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan scan ./contracts -o ./clean-contracts \
   --preset contract --protect-seal --auto-unwarp --pdf archive.pdf
 
 # 将多张错题截图直接排成 300DPI 双栏 A4 错题卷 PDF
-npx cleanscan compose q1.png q2.png q3.png -o mistakes.pdf --dpi 300 --columns 2 --title "MATH REVIEW"
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan compose q1.png q2.png q3.png -o mistakes.pdf --dpi 300 --columns 2 --title "MATH REVIEW"
 
 # 在本机启动 100% 离线的网页工作台服务
-npx cleanscan serve --port 4173
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan serve --port 4173
 ```
 
 ---
@@ -117,8 +122,8 @@ npm install
 
 npm run dev        # 启动本地开发工作台
 npm run typecheck  # 严格 TypeScript 类型检查（Web + CLI）
-npm test           # 运行全部 58 项计算机视觉、四角检测、笔刷历史与 CLI 测试
-npm run build      # 编译 CLI (dist/) 并构建静态离线工作台 (docs/)
+npm test           # 运行全部计算机视觉、多页 PDF 导入、隐私审计、语言检测与 CLI 测试
+npm run build      # 编译 CLI (dist/) 并构建静态离线工作台 (docs/ 含本地 pdf.js Worker 与 PWA sw.js)
 ```
 
 ## 隐私承诺

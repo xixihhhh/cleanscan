@@ -1,28 +1,31 @@
 # CleanScan (净扫台)
 
-> 100% local-first, offline-installable PWA document scanner & handwriting eraser — remove exam ink & phone shadows, auto-detect document corners with Sobel contour vision, preserve crimson official seals, and compose 300DPI watermark-free A4 PDFs with zero cloud upload.
+> 100% local-first, offline-installable PWA document scanner & handwriting eraser — import multi-page scanned PDFs or images, erase exam ink & phone shadows, auto-detect document corners with Sobel contour vision, preserve crimson official seals, and export 300DPI watermark-free A4 PDFs with zero cloud upload.
 
 ## Links
 - Live Offline PWA Studio: https://xixihhhh.github.io/cleanscan/
 - Source Repository: https://github.com/xixihhhh/cleanscan
-- Releases & Offline Standalone ZIP: https://github.com/xixihhhh/cleanscan/releases
+- Releases & Offline Standalone ZIP / CLI Tarball: https://github.com/xixihhhh/cleanscan/releases
 - Chinese Documentation: https://github.com/xixihhhh/cleanscan/blob/main/README.zh-CN.md
 
-## Core Capabilities (v0.2.0)
-- **Zero-Upload Local CV Engine**: Pure TypeScript RGBA pixel pipeline running entirely in local browser RAM or Node.js CLI (0 external network requests).
+## Core Capabilities (v0.3.0)
+- **Zero-Upload Local CV Engine + Live Privacy Audit**: Pure TypeScript RGBA pixel pipeline running entirely in local browser RAM or Node.js CLI, backed by a clickable `PerformanceObserver` privacy audit popover verifying `Uploaded Bytes: 0 B · External Requests: 0`.
+- **Multi-Page `.pdf` Input (100% Local Worker, Zero CDN)**: Drop any scanned exam booklet or multi-page contract `.pdf` to rasterize every page locally at crisp 2× scale into the Document Queue (via bundled `pdfjs-dist` worker cached in `sw.js`), erase handwriting across all pages, and re-export a spotless A4 PDF.
+- **Automatic Browser Language Detection**: Automatically adapts via `URL ?lang=zh|en` → `localStorage` → `navigator.language` so Chinese and global users immediately get native UI copy.
+- **Mobile 390×844 Responsive Studio**: Dedicated `< 900px` fixed bottom segmented bar (`Canvas` | `Controls` | `Pages`) with touch-friendly split curtain dragging and persistent top PDF export CTA.
 - **Handwriting Separation & Red Seal Protection**: Independently erases blue ballpoint/gel pen, red teacher grading marks, and light graphite pencil while preserving dark black print and automatically protecting circular/oval official crimson seals.
 - **Automatic Document Quad Edge Detector (`src/engine/quad-detect.ts`)**: Multi-channel 3×3 Sobel gradient contour & convex hull max-area inscribed quadrilateral corner finder with 1-click "Auto-Detect Corners" and 3×3 planar homography unwarp (`Auto`, `A4 Portrait`, `A4 Landscape`, `US Letter`).
 - **Interactive Manual Retouch Brushes (`Erase Mark` & `Protect Seal/Text`)**: Live canvas painting with brush radius control and full Undo / Redo history (`Ctrl/Cmd + Z`, `Ctrl/Cmd + Shift + Z`).
 - **Mistake-Question Cropper & 300DPI A4 Composer**: Drag-select questions across multi-page exams to lay out printable numbered 1-column or 2-column A4 worksheets and zero-watermark multi-page PDFs.
 - **Offline Installable PWA**: Cache-first Service Worker (`sw.js`) + `manifest.webmanifest` works completely offline after first load.
 
-## CLI Quickstart
+## CLI Quickstart (Zero-404 Release Tarball)
 ```bash
-npx cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf
-npx cleanscan scan ./raw-exams -o ./clean-exams --preset exam --auto-unwarp --pdf blank-exam.pdf
-npx cleanscan scan ./contracts -o ./clean-contracts --preset contract --protect-seal --pdf archive.pdf
-npx cleanscan compose q1.png q2.png -o mistakes.pdf --dpi 300 --columns 2
-npx cleanscan serve --port 4173
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan scan ./raw-exams -o ./clean-exams --preset exam --auto-unwarp --pdf blank-exam.pdf
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan scan ./contracts -o ./clean-contracts --preset contract --protect-seal --pdf archive.pdf
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan compose q1.png q2.png -o mistakes.pdf --dpi 300 --columns 2
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan serve --port 4173
 ```
 
 ## License

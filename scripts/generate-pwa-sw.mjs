@@ -5,7 +5,7 @@ const ROOT = process.cwd();
 const DOCS_DIR = path.join(ROOT, 'docs');
 const STUDIO_ASSETS_DIR = path.join(DOCS_DIR, 'studio-assets');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const VERSION = PKG.version || '0.2.0';
+const VERSION = PKG.version || '0.3.0';
 
 const assetFiles = fs.existsSync(STUDIO_ASSETS_DIR)
   ? fs

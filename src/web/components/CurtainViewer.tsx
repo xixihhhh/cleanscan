@@ -78,9 +78,12 @@ export const CurtainViewer: React.FC<CurtainViewerProps> = ({
   useEffect(() => {
     const updateFit = () => {
       const vp = viewportRef.current;
-      if (!vp) return;
-      const availW = Math.max(260, vp.clientWidth - 48);
-      const availH = Math.max(260, vp.clientHeight - 44);
+      if (!vp || vp.clientWidth === 0 || vp.clientHeight === 0) return;
+      const isCompact = vp.clientWidth <= 500;
+      const padX = isCompact ? 20 : 48;
+      const padY = isCompact ? 20 : 44;
+      const availW = Math.max(200, vp.clientWidth - padX);
+      const availH = Math.max(200, vp.clientHeight - padY);
       const scale = Math.min(availW / cleaned.width, availH / cleaned.height);
       setFitDims({
         w: Math.round(cleaned.width * scale),
@@ -144,7 +147,11 @@ export const CurtainViewer: React.FC<CurtainViewerProps> = ({
   const handlePointerDown = (e: React.PointerEvent) => {
     const pt = getNormalizedPoint(e);
     if (!pt) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore synthetic or non-active pointer capture errors cleanly
+    }
 
     if (brushMode !== 'none') {
       activeStrokeRef.current = [pt];

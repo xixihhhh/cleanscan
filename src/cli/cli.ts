@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_SCAN_OPTIONS,
   PRESET_OPTIONS,
@@ -20,7 +21,7 @@ import {
 } from './codec.js';
 import { startLocalStudioServer } from './server.js';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 
 function printHelp(): void {
   console.log(`CleanScan v${VERSION} — 100% Local-First Document Scanner & Handwriting Eraser
@@ -409,13 +410,23 @@ export async function runCli(argv: string[]): Promise<number> {
   throw new Error(`Unknown command "${command}". Run "cleanscan --help" for usage.`);
 }
 
-// Run when executed directly as CLI binary
-const isDirectRun =
-  typeof process !== 'undefined' &&
-  process.argv[1] &&
-  (process.argv[1].endsWith('cli.js') || process.argv[1].endsWith('cli.ts'));
+// Run when executed directly as CLI binary (supports symlinked .bin/cleanscan via npx)
+function isDirectCliExecution(): boolean {
+  if (typeof process === 'undefined' || !process.argv[1]) return false;
+  try {
+    const invoked = fs.realpathSync(process.argv[1]);
+    const current = fs.realpathSync(fileURLToPath(import.meta.url));
+    return invoked === current;
+  } catch {
+    return (
+      process.argv[1].endsWith('cli.js') ||
+      process.argv[1].endsWith('cli.ts') ||
+      path.basename(process.argv[1]).replace(/\.cmd$/i, '') === 'cleanscan'
+    );
+  }
+}
 
-if (isDirectRun) {
+if (isDirectCliExecution()) {
   runCli(process.argv.slice(2))
     .then((code) => {
       process.exitCode = code;
