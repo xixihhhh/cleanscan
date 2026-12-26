@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import {
+  Archive,
   BookmarkPlus,
   Download,
   FileDown,
@@ -34,6 +35,11 @@ interface InspectorPanelProps {
   onExportPng: () => void;
   onExportJpg: () => void;
   onExportAllPdf: () => void;
+  onExportAllZip: () => void;
+  zipFormat: 'png' | 'jpeg';
+  zipIncludeCompare: boolean;
+  onChangeZipFormat: (fmt: 'png' | 'jpeg') => void;
+  onChangeZipIncludeCompare: (include: boolean) => void;
   onExportRecipe: () => void;
   onImportRecipe: (file: File) => void;
 }
@@ -126,6 +132,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onExportPng,
   onExportJpg,
   onExportAllPdf,
+  onExportAllZip,
+  zipFormat,
+  zipIncludeCompare,
+  onChangeZipFormat,
+  onChangeZipIncludeCompare,
   onExportRecipe,
   onImportRecipe
 }) => {
@@ -362,6 +373,47 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 {t.exportAllPdf} ({pageCount})
               </span>
             </button>
+
+            <button
+              type="button"
+              className="secondary-btn export-full"
+              disabled={pageCount === 0}
+              onClick={onExportAllZip}
+              data-testid="inspector-export-zip-btn"
+            >
+              <Archive size={13} />
+              <span>
+                {t.exportAllZip} ({pageCount})
+              </span>
+            </button>
+
+            <div className="zip-options-row export-full" data-testid="zip-export-options">
+              <div className="segmented" aria-label={t.exportZipFormat}>
+                <button
+                  type="button"
+                  className={`seg-btn mono ${zipFormat === 'png' ? 'active' : ''}`}
+                  onClick={() => onChangeZipFormat('png')}
+                >
+                  PNG
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn mono ${zipFormat === 'jpeg' ? 'active' : ''}`}
+                  onClick={() => onChangeZipFormat('jpeg')}
+                >
+                  JPG
+                </button>
+              </div>
+              <label className="zip-compare-toggle">
+                <input
+                  type="checkbox"
+                  checked={zipIncludeCompare}
+                  onChange={(e) => onChangeZipIncludeCompare(e.target.checked)}
+                  data-testid="zip-compare-checkbox"
+                />
+                <span>{t.exportZipIncludeCompare}</span>
+              </label>
+            </div>
 
             <button
               type="button"

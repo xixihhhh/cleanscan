@@ -4,9 +4,11 @@ All notable changes to **CleanScan (净扫台)** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-26
 
 ### Added
+- **Pure-Local Batch ZIP Export (`src/engine/zip-export.ts`)**: Zero-dependency PKZIP 2.0 packager with IEEE 802.3 CRC-32, UTF-8 filename flag (`0x0800`), STORE & pure-TypeScript RFC 1951 DEFLATE compression, plus optional side-by-side Before/After archival comparison card PNGs (`comparisons/`). Available in both the Web Studio toolbar/inspector (`PNG`/`JPG` format + comparison card toggle) and CLI (`cleanscan scan --zip <out.zip> [--compare-card]` / `cleanscan demo --zip <out.zip>`).
+- **Re-Practice Exam Sheet Mode (错题重练卷增强)**: Enhanced Mistake/Exam Composer with **Blank Answer Space (`0% / 30% / 50%`)** in **Lined (横线)** or **Blank (空白)** style below each question, **Exam Header Bar (`NAME / DATE / SCORE`)**, and physical paper size presets (**`A4` / `B5` / `16K`**) reflected live in preview, exported PNGs, multi-page PDF MediaBoxes, and CLI (`cleanscan compose --paper B5 --answer-space 30 --answer-style lined --header-bar`).
 - **Pure-Local Lazy-Loaded `.HEIC` / `.HEIF` Decoding**: Added `libheif-js` local WASM bundle split into a lazy Vite chunk (`src/engine/heic.ts`) so iPhone AirDrop exam/contract `.HEIC` photos decode 100% locally in desktop Chrome/Edge without enlarging the initial JS bundle or touching external CDNs.
 - **In-App WebView Guard Banner**: Detects WeChat, Xiaohongshu (XHS), QQ, Weibo, and Lark embedded WebViews (plus `?webview=1` verification flag), showing a dismissible bilingual bar guiding users to tap `···` → "Open in Browser / 在浏览器打开" with 1-click Copy Link.
 - **PWA `file_handlers` + `launchQueue` Integration**: Registered `image/*`, `.heic`, `.heif`, and `application/pdf` handlers in `manifest.webmanifest` and wired `window.launchQueue?.setConsumer(...)` so OS-launched files open directly in the studio.

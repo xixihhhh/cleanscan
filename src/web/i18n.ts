@@ -35,6 +35,11 @@ export interface Translations {
   modeComposerShort: string;
   exportPdf: string;
   exportPdfShort: string;
+  exportZip: string;
+  exportZipShort: string;
+  exportZipFormat: string;
+  exportZipIncludeCompare: string;
+  exportAllZip: string;
   mobileTabCanvas: string;
   mobileTabControls: string;
   mobileTabPages: string;
@@ -124,7 +129,11 @@ export interface Translations {
   composerCol1: string;
   composerCol2: string;
   composerDpi: string;
+  composerPaperSize: string;
   composerAnswerGap: string;
+  composerAnswerLined: string;
+  composerAnswerBlank: string;
+  composerHeaderBar: string;
   composerShowNumbers: string;
   composerExportPdf: string;
   composerExportPng: string;
@@ -209,7 +218,7 @@ export const DICTIONARY: Record<Locale, Translations> = {
     pwaGuideSafariTitle: 'Safari (macOS / iOS)',
     pwaGuideSafariDesc: 'macOS 点击「文件 → 添加到程序坞」；iOS 点击底部分享按钮选择「添加到主屏幕」。',
     pwaGuideZipTitle: '无网机房 / 本地 CLI',
-    pwaGuideZipDesc: '也可以运行 npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan serve 或下载 Release 离线压缩包在局域网永久使用。',
+    pwaGuideZipDesc: '也可以运行 npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan serve 或下载 Release 离线压缩包在局域网永久使用。',
     pwaInstalledToast: 'CleanScan 已成功安装为本地离线应用',
     modeCompare: '去手写对照',
     modeCompareShort: '去手写对照',
@@ -219,6 +228,11 @@ export const DICTIONARY: Record<Locale, Translations> = {
     modeComposerShort: '错题拼版',
     exportPdf: '导出 A4 PDF',
     exportPdfShort: '导出 PDF',
+    exportZip: '批量导出 ZIP',
+    exportZipShort: 'ZIP',
+    exportZipFormat: '压缩包格式',
+    exportZipIncludeCompare: '附带前后对比图',
+    exportAllZip: '批量打包 ZIP',
     mobileTabCanvas: '画布',
     mobileTabControls: '参数',
     mobileTabPages: '页面',
@@ -303,10 +317,14 @@ export const DICTIONARY: Record<Locale, Translations> = {
     composerCol1: '单栏通宽',
     composerCol2: '双栏紧凑',
     composerDpi: '导出精度',
-    composerAnswerGap: '留白答题区',
-    composerShowNumbers: '显示题号角标',
-    composerExportPdf: '导出错题 A4 PDF',
-    composerExportPng: '导出当前 A4 PNG',
+    composerPaperSize: '纸张尺寸',
+    composerAnswerGap: '下方留白答题区',
+    composerAnswerLined: '横线',
+    composerAnswerBlank: '空白',
+    composerHeaderBar: '试卷抬眉 (姓名/日期/得分)',
+    composerShowNumbers: '题号角标',
+    composerExportPdf: '导出重练卷 PDF',
+    composerExportPng: '导出当前页 PNG',
     composerEmptyPreview: '在左侧试卷上拖出矩形框，即可自动排版至 A4 错题页',
     composerPageOf: '第 {cur} / {total} 页',
     presetsHeading: '场景预设',
@@ -384,7 +402,7 @@ export const DICTIONARY: Record<Locale, Translations> = {
     pwaGuideSafariTitle: 'Safari (macOS / iOS)',
     pwaGuideSafariDesc: 'On macOS choose File → Add to Dock; on iOS tap Share → Add to Home Screen.',
     pwaGuideZipTitle: 'Air-Gapped Local Server / CLI',
-    pwaGuideZipDesc: 'Run "npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.3.0/cleanscan-cli-v0.3.0.tgz cleanscan serve" or unzip the standalone offline archive from GitHub Releases.',
+    pwaGuideZipDesc: 'Run "npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan serve" or unzip the standalone offline archive from GitHub Releases.',
     pwaInstalledToast: 'CleanScan installed as an offline desktop app',
     modeCompare: 'Handwriting & Split',
     modeCompareShort: 'Erase & Split',
@@ -394,6 +412,11 @@ export const DICTIONARY: Record<Locale, Translations> = {
     modeComposerShort: 'A4 Composer',
     exportPdf: 'Export A4 PDF',
     exportPdfShort: 'PDF',
+    exportZip: 'Batch ZIP',
+    exportZipShort: 'ZIP',
+    exportZipFormat: 'ZIP Format',
+    exportZipIncludeCompare: 'Include Before/After Card',
+    exportAllZip: 'Batch Export ZIP',
     mobileTabCanvas: 'Canvas',
     mobileTabControls: 'Controls',
     mobileTabPages: 'Pages',
@@ -478,9 +501,13 @@ export const DICTIONARY: Record<Locale, Translations> = {
     composerCol1: '1 Column',
     composerCol2: '2 Columns',
     composerDpi: 'Export DPI',
-    composerAnswerGap: 'Answer Space',
-    composerShowNumbers: 'Item Numbers',
-    composerExportPdf: 'Export Worksheet PDF',
+    composerPaperSize: 'Paper Size',
+    composerAnswerGap: 'Blank Answer Space',
+    composerAnswerLined: 'Lined',
+    composerAnswerBlank: 'Blank',
+    composerHeaderBar: 'Exam Header (Name/Date/Score)',
+    composerShowNumbers: 'Numbers',
+    composerExportPdf: 'Export Sheet PDF',
     composerExportPng: 'Export Sheet PNG',
     composerEmptyPreview: 'Draw one or more crop rectangles on the left page to compose printable A4 sheets.',
     composerPageOf: 'Page {cur} / {total}',

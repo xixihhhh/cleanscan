@@ -1,5 +1,22 @@
 import { RGBAImage, Rect, createSolidImage } from './types.js';
 
+export type PaperSizePreset = 'A4' | 'B5' | '16K';
+export type AnswerSpaceRatio = 0 | 0.3 | 0.5;
+export type AnswerSpaceStyle = 'lined' | 'blank';
+
+export interface PaperDimensionsMm {
+  widthMm: number;
+  heightMm: number;
+  label: string;
+}
+
+/** Standard printable sheet dimensions (mm): ISO A4, ISO B5, and Chinese 16K exam sheet. */
+export const PAPER_SIZES_MM: Record<PaperSizePreset, PaperDimensionsMm> = {
+  A4: { widthMm: 210, heightMm: 297, label: 'A4 (210×297mm)' },
+  B5: { widthMm: 176, heightMm: 250, label: 'B5 (176×250mm)' },
+  '16K': { widthMm: 185, heightMm: 260, label: '16K (185×260mm)' }
+};
+
 export interface CroppedProblem {
   id: string;
   image: RGBAImage;
@@ -7,14 +24,22 @@ export interface CroppedProblem {
 }
 
 export interface ComposeA4Options {
-  /** Target DPI: 150 (1240x1754) for fast preview or 300 (2480x3508) for print */
+  /** Target DPI: 150 for fast preview or 300 for crisp print */
   dpi?: 150 | 300;
+  /** Printable paper size preset: A4 (210×297mm), B5 (176×250mm), or 16K (185×260mm) */
+  paperSize?: PaperSizePreset;
   /** Number of columns: 1 (full-width stacked) or 2 (compact two-column) */
   columns?: 1 | 2;
-  /** Printable margin in mm (default 14mm) */
+  /** Printable margin in mm (default 14mm for A4, 12mm for B5/16K) */
   marginMm?: number;
-  /** Vertical gap below each problem for re-working in mm (default 18mm) */
+  /** Vertical gap below each problem in mm when answerSpaceRatio is omitted (default 16mm) */
   answerSpaceMm?: number;
+  /** Optional proportional blank/lined workspace below each question: 0 (0%), 0.3 (30%), or 0.5 (50%) */
+  answerSpaceRatio?: AnswerSpaceRatio;
+  /** Style of the answer workspace below each problem: 'lined' ruled lines or 'blank' scratchpad */
+  answerSpaceStyle?: AnswerSpaceStyle;
+  /** Render printable Exam Sheet Header Bar (NAME / DATE / SCORE fields) on page 1 */
+  showHeaderBar?: boolean;
   /** Show subtle archival numbered badge (01, 02, ...) */
   showNumbers?: boolean;
   /** Optional ASCII header title rendered in crisp bitmap glyphs */
@@ -24,11 +49,13 @@ export interface ComposeA4Options {
 export interface ComposedSheet {
   pageNumber: number;
   totalPages: number;
+  paperSize: PaperSizePreset;
   image: RGBAImage;
   placements: Array<{
     problemId: string;
     index: number;
     rect: Rect;
+    answerRect?: Rect;
   }>;
 }
 
@@ -244,29 +271,37 @@ function blitImage(
 
 /**
  * Automatically compose cropped mistake-problem blocks onto printable
- * A4 pages (150DPI or 300DPI) with clean margins, archival header,
- * crisp numbering, and answer workspace below each problem.
+ * A4 / B5 / 16K pages (150DPI or 300DPI) with clean margins, archival header,
+ * optional Exam Sheet Header Bar (Name / Date / Score), crisp numbering, and
+ * configurable blank or lined answer workspace (0% / 30% / 50%) below each problem.
  */
 export function composeA4Worksheets(
   problems: CroppedProblem[],
   options: ComposeA4Options = {}
 ): ComposedSheet[] {
   const dpi = options.dpi ?? 150;
+  const paperSize: PaperSizePreset = options.paperSize ?? 'A4';
+  const paperDim = PAPER_SIZES_MM[paperSize] ?? PAPER_SIZES_MM.A4;
   const columns = options.columns ?? 1;
-  const marginMm = options.marginMm ?? 14;
+  const marginMm = options.marginMm ?? (paperSize === 'A4' ? 14 : 12);
   const answerSpaceMm = options.answerSpaceMm ?? 16;
+  const answerSpaceRatio = options.answerSpaceRatio;
+  const answerSpaceStyle: AnswerSpaceStyle = options.answerSpaceStyle ?? 'lined';
+  const showHeaderBar = options.showHeaderBar ?? false;
   const showNumbers = options.showNumbers ?? true;
   const headerTitle = options.headerTitle ?? 'CLEANSCAN WORKSHEET';
 
-  // Exact ISO 216 A4: 210mm × 297mm
+  // Exact physical dimensions in pixels for A4 / B5 / 16K
   const pxPerMm = dpi / 25.4;
-  const pageW = Math.round(210 * pxPerMm); // 1240 @ 150dpi, 2480 @ 300dpi
-  const pageH = Math.round(297 * pxPerMm); // 1754 @ 150dpi, 3508 @ 300dpi
+  const pageW = Math.round(paperDim.widthMm * pxPerMm);
+  const pageH = Math.round(paperDim.heightMm * pxPerMm);
   const margin = Math.round(marginMm * pxPerMm);
   const headerH = Math.round(13 * pxPerMm);
+  const headerBarH = showHeaderBar ? Math.round(12 * pxPerMm) : 0;
   const footerH = Math.round(8 * pxPerMm);
   const gutter = Math.round(7 * pxPerMm);
-  const answerGap = Math.round(answerSpaceMm * pxPerMm);
+  const defaultAnswerGap = Math.round(answerSpaceMm * pxPerMm);
+  const minInterItemGap = Math.round(5 * pxPerMm);
   const fontScale = dpi === 300 ? 4 : 2;
   const badgeH = Math.round(6 * pxPerMm);
   const badgeGap = Math.round(2.5 * pxPerMm);
@@ -274,9 +309,9 @@ export function composeA4Worksheets(
   const usableW = pageW - margin * 2;
   const colW =
     columns === 2 ? Math.floor((usableW - gutter) / 2) : usableW;
-  const topY = margin + headerH;
+  const firstPageTopY = margin + headerH + headerBarH;
+  const otherPageTopY = margin + headerH;
   const bottomY = pageH - margin - footerH;
-  const maxBlockH = bottomY - topY - badgeH - badgeGap;
 
   interface PlannedItem {
     problem: CroppedProblem;
@@ -285,18 +320,21 @@ export function composeA4Worksheets(
     x: number;
     y: number;
     totalH: number;
+    answerBoxH: number;
   }
 
   const pagesPlan: PlannedItem[][] = [];
   let currentItems: PlannedItem[] = [];
-  const colY = new Array<number>(columns).fill(topY);
+  const colY = new Array<number>(columns).fill(firstPageTopY);
+
+  const getCurrentTopY = () => (pagesPlan.length === 0 ? firstPageTopY : otherPageTopY);
 
   const startNewPage = () => {
     if (currentItems.length > 0) {
       pagesPlan.push(currentItems);
     }
     currentItems = [];
-    for (let c = 0; c < columns; c++) colY[c] = topY;
+    for (let c = 0; c < columns; c++) colY[c] = otherPageTopY;
   };
 
   for (let i = 0; i < problems.length; i++) {
@@ -304,19 +342,47 @@ export function composeA4Worksheets(
     const scaleToFitW = colW / Math.max(1, prob.image.width);
     // Avoid upscaling tiny crops excessively (> 1.6x) while still scaling wide crops down cleanly
     const maxScale = dpi === 300 ? 2.2 : 1.35;
-    let scale = Math.min(scaleToFitW, maxScale);
+    const scale = Math.min(scaleToFitW, maxScale);
     let targetW = Math.max(16, Math.round(prob.image.width * scale));
     let targetH = Math.max(16, Math.round(prob.image.height * scale));
 
-    if (targetH > maxBlockH) {
-      const hScale = maxBlockH / targetH;
-      targetW = Math.max(16, Math.round(targetW * hScale));
-      targetH = Math.max(16, Math.round(targetH * hScale));
+    // Compute answer workspace height below this problem
+    let answerBoxH = 0;
+    let trailingGap = defaultAnswerGap;
+    if (answerSpaceRatio !== undefined) {
+      if (answerSpaceRatio > 0) {
+        const minBoxMm = answerSpaceRatio >= 0.5 ? 24 : 16;
+        answerBoxH = Math.max(
+          Math.round(targetH * answerSpaceRatio),
+          Math.round(minBoxMm * pxPerMm)
+        );
+        trailingGap = Math.round(6 * pxPerMm);
+      } else {
+        answerBoxH = 0;
+        trailingGap = minInterItemGap;
+      }
     }
 
-    const blockHeight = (showNumbers ? badgeH + badgeGap : 0) + targetH;
+    const availH = bottomY - getCurrentTopY() - (showNumbers ? badgeH + badgeGap : 0);
+    if (targetH + answerBoxH > availH) {
+      const ratioReserve =
+        answerSpaceRatio !== undefined && answerSpaceRatio > 0
+          ? 1 + answerSpaceRatio
+          : 1;
+      const maxImgH = Math.max(24, Math.floor(availH / ratioReserve));
+      if (targetH > maxImgH) {
+        const hScale = maxImgH / targetH;
+        targetW = Math.max(16, Math.round(targetW * hScale));
+        targetH = Math.max(16, Math.round(targetH * hScale));
+      }
+      if (answerSpaceRatio !== undefined && answerSpaceRatio > 0) {
+        answerBoxH = Math.max(0, Math.min(answerBoxH, availH - targetH));
+      }
+    }
 
-    // Pick shortest column that fits; otherwise start a fresh A4 sheet
+    const blockHeight = (showNumbers ? badgeH + badgeGap : 0) + targetH + answerBoxH;
+
+    // Pick shortest column that fits; otherwise start a fresh sheet
     let chosenCol = 0;
     for (let c = 1; c < columns; c++) {
       if (colY[c] < colY[chosenCol]) chosenCol = c;
@@ -340,10 +406,11 @@ export function composeA4Worksheets(
       resized,
       x,
       y,
-      totalH: blockHeight
+      totalH: blockHeight,
+      answerBoxH
     });
 
-    colY[chosenCol] = y + blockHeight + answerGap;
+    colY[chosenCol] = y + blockHeight + trailingGap;
   }
 
   if (currentItems.length > 0 || pagesPlan.length === 0) {
@@ -368,7 +435,7 @@ export function composeA4Worksheets(
       14
     );
 
-    const pageTag = `PAGE ${pageIdx + 1} / ${totalPages}`;
+    const pageTag = `${paperSize}  PAGE ${pageIdx + 1} / ${totalPages}`;
     const tagW = pageTag.length * 6 * fontScale;
     drawBitmapText(
       sheet,
@@ -392,6 +459,62 @@ export function composeA4Worksheets(
       217,
       210
     );
+
+    // Optional Exam Sheet Header Bar (NAME / DATE / SCORE fields) on Page 1
+    if (showHeaderBar && pageIdx === 0) {
+      const barY = margin + headerH - Math.round(1.5 * pxPerMm);
+      const barInnerH = Math.round(9.5 * pxPerMm);
+      const barScale = Math.max(1, dpi === 300 ? 3 : 2);
+      // Warm archival tint strip
+      drawFilledRect(sheet, margin, barY, usableW, barInnerH, 247, 246, 242);
+      // Top & bottom subtle borders
+      drawFilledRect(sheet, margin, barY, usableW, ruleThickness, 214, 210, 200);
+      drawFilledRect(
+        sheet,
+        margin,
+        barY + barInnerH - ruleThickness,
+        usableW,
+        ruleThickness,
+        214,
+        210,
+        200
+      );
+
+      const textY = barY + Math.round((barInnerH - 7 * barScale) / 2);
+      const lineY = textY + 7 * barScale + Math.round(0.6 * pxPerMm);
+      const padX = Math.round(3 * pxPerMm);
+      const colSpan = Math.floor((usableW - padX * 2) / 3);
+
+      const fields = [
+        { label: 'NAME:', suffix: '' },
+        { label: 'DATE:', suffix: '' },
+        { label: 'SCORE:', suffix: '/ 100' }
+      ];
+
+      fields.forEach((f, idx) => {
+        const fx = margin + padX + idx * colSpan;
+        drawBitmapText(sheet, f.label, fx, textY, barScale, 42, 41, 38);
+        const labelW = f.label.length * 6 * barScale + Math.round(1.8 * pxPerMm);
+        const suffixW = f.suffix
+          ? f.suffix.length * 6 * barScale + Math.round(2 * pxPerMm)
+          : 0;
+        const fieldRight = fx + colSpan - Math.round(4 * pxPerMm);
+        const lineW = Math.max(Math.round(12 * pxPerMm), fieldRight - (fx + labelW) - suffixW);
+        drawFilledRect(sheet, fx + labelW, lineY, lineW, ruleThickness, 148, 144, 136);
+        if (f.suffix) {
+          drawBitmapText(
+            sheet,
+            f.suffix,
+            fx + labelW + lineW + Math.round(1.5 * pxPerMm),
+            textY,
+            barScale,
+            115,
+            112,
+            106
+          );
+        }
+      });
+    }
 
     const placements: ComposedSheet['placements'] = [];
 
@@ -431,6 +554,43 @@ export function composeA4Worksheets(
 
       blitImage(sheet, item.resized, item.x, contentY);
 
+      let answerRect: Rect | undefined;
+      if (item.answerBoxH > 0) {
+        const ansTop = contentY + item.resized.height + Math.round(2 * pxPerMm);
+        const ansH = Math.max(8, item.answerBoxH - Math.round(2 * pxPerMm));
+        answerRect = {
+          x: item.x,
+          y: ansTop,
+          width: colW,
+          height: ansH
+        };
+
+        if (answerSpaceStyle === 'lined') {
+          const lineStep = Math.max(Math.round(7.5 * pxPerMm), 18);
+          for (let ly = ansTop + lineStep; ly <= ansTop + ansH; ly += lineStep) {
+            drawFilledRect(sheet, item.x, ly, colW, ruleThickness, 222, 219, 212);
+          }
+        } else {
+          // Blank workspace: subtle archival corner ticks framing the scratchpad cleanly
+          const tick = Math.round(3 * pxPerMm);
+          // Bottom-left & bottom-right corner marks
+          const bY = ansTop + ansH - ruleThickness;
+          drawFilledRect(sheet, item.x, bY, tick, ruleThickness, 210, 206, 198);
+          drawFilledRect(sheet, item.x, bY - tick, ruleThickness, tick, 210, 206, 198);
+          drawFilledRect(sheet, item.x + colW - tick, bY, tick, ruleThickness, 210, 206, 198);
+          drawFilledRect(
+            sheet,
+            item.x + colW - ruleThickness,
+            bY - tick,
+            ruleThickness,
+            tick,
+            210,
+            206,
+            198
+          );
+        }
+      }
+
       placements.push({
         problemId: item.problem.id,
         index: item.index,
@@ -439,7 +599,8 @@ export function composeA4Worksheets(
           y: contentY,
           width: item.resized.width,
           height: item.resized.height
-        }
+        },
+        ...(answerRect ? { answerRect } : {})
       });
     }
 
@@ -458,6 +619,7 @@ export function composeA4Worksheets(
     return {
       pageNumber: pageIdx + 1,
       totalPages,
+      paperSize,
       image: sheet,
       placements
     };

@@ -3,25 +3,33 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  AnswerSpaceRatio,
+  AnswerSpaceStyle,
   DEFAULT_SCAN_OPTIONS,
   PRESET_OPTIONS,
+  PaperSizePreset,
   PdfPageInput,
   ScanOptions,
   ScanPresetId,
+  ZipInputEntry,
   buildMultiPagePdf,
   composeA4Worksheets,
+  createZipArchive,
   detectDocumentQuad,
+  formatBatchPageFilename,
   generateProceduralDemoPure,
+  renderComparisonCard,
   runScanPipeline
 } from '../engine/index.js';
 import {
   encodeJpeg,
+  encodePng,
   readImageFile,
   writeImageFile
 } from './codec.js';
 import { startLocalStudioServer } from './server.js';
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 
 function printHelp(): void {
   console.log(`CleanScan v${VERSION} — 100% Local-First Document Scanner & Handwriting Eraser
@@ -29,12 +37,14 @@ function printHelp(): void {
 Usage:
   cleanscan scan <inputs...> -o <outDir> [options]
   cleanscan compose <inputs...> -o <worksheet.pdf> [options]
-  cleanscan demo -o <outDir> [--pdf <demo.pdf>]
+  cleanscan demo -o <outDir> [--pdf <demo.pdf>] [--zip <demo.zip>]
   cleanscan serve [--port 4173] [--host 127.0.0.1]
 
 Scan Options:
   -o, --out <dir>            Output directory for cleaned images (default: ./cleanscan-out)
   --pdf <file.pdf>           Also export all cleaned pages as a multi-page A4 PDF
+  --zip <out.zip>            Package all cleaned pages into a print-ready local ZIP archive
+  --compare-card             Include side-by-side Before/After comparison PNGs inside --zip
   --preset <name>            Preset: exam | contract | notes | bw
   --config <recipe.json>     Load JSON scan recipe exported from CleanScan Studio
   --format <png|jpg>         Output image format (default: png)
@@ -55,15 +65,21 @@ Scan Options:
   --json                     Print structured JSON summary to stdout
 
 Compose Options:
-  -o, --out <file.pdf>       Target A4 PDF worksheet path (default: ./worksheet.pdf)
+  -o, --out <file.pdf>       Target printable worksheet PDF path (default: ./worksheet.pdf)
+  --paper <A4|B5|16K>        Paper size preset (default: A4)
   --dpi <150|300>            Output DPI (default: 150)
-  --columns <1|2>            Layout columns per A4 sheet (default: 1)
-  --title <text>             Header title on each A4 sheet
+  --columns <1|2>            Layout columns per sheet (default: 1)
+  --answer-space <0|30|50>   Blank/lined answer workspace % below each question (0, 30, or 50)
+  --answer-style <lined|blank> Answer workspace style (default: lined)
+  --header-bar               Render Exam Header Bar (NAME / DATE / SCORE) on Page 1
+  --no-header-bar            Omit Exam Header Bar
+  --title <text>             Header title on each sheet
 
 Examples:
-  cleanscan scan exam1.jpg exam2.jpg -o cleaned --preset exam --pdf blank-exam.pdf
+  cleanscan scan exam1.jpg exam2.jpg -o cleaned --preset exam --pdf blank-exam.pdf --zip cleaned.zip --compare-card
   cleanscan scan ./contracts -o cleaned --preset contract --protect-seal --pdf archive.pdf
-  cleanscan demo -o ./demo-out --pdf ./demo-out/cleanscan-demo.pdf
+  cleanscan compose q1.png q2.png -o practice.pdf --paper B5 --answer-space 30 --answer-style lined --header-bar
+  cleanscan demo -o ./demo-out --pdf ./demo-out/cleanscan-demo.pdf --zip ./demo-out/cleanscan-demo.zip
   cleanscan serve --port 4173
 `);
 }
@@ -140,12 +156,14 @@ export async function runCli(argv: string[]): Promise<number> {
   if (command === 'demo') {
     let outDir = './cleanscan-demo';
     let pdfPath: string | undefined;
+    let zipPath: string | undefined;
     let jsonMode = false;
 
     for (let i = 0; i < rest.length; i++) {
       const arg = rest[i];
       if (arg === '-o' || arg === '--out') outDir = rest[++i] ?? outDir;
       else if (arg === '--pdf') pdfPath = rest[++i];
+      else if (arg === '--zip') zipPath = rest[++i];
       else if (arg === '--json') jsonMode = true;
     }
 
@@ -187,10 +205,42 @@ export async function runCli(argv: string[]): Promise<number> {
     fs.mkdirSync(path.dirname(finalPdf), { recursive: true });
     fs.writeFileSync(finalPdf, pdfBytes);
 
+    let exportedZip: string | null = null;
+    let zipSize = 0;
+    if (zipPath) {
+      exportedZip = path.resolve(zipPath);
+      const zipEntries: ZipInputEntry[] = [
+        { name: '01_math_exam.png', data: encodePng(examResult.image) },
+        { name: '02_stamped_contract.png', data: encodePng(contractResult.image) },
+        {
+          name: 'comparisons/01_math_exam_compare.png',
+          data: encodePng(
+            renderComparisonCard(examResult.unwarpedOriginal, examResult.image, {
+              title: 'PAGE 01 MATH EXAM'
+            })
+          )
+        },
+        {
+          name: 'comparisons/02_stamped_contract_compare.png',
+          data: encodePng(
+            renderComparisonCard(contractResult.unwarpedOriginal, contractResult.image, {
+              title: 'PAGE 02 STAMPED CONTRACT'
+            })
+          )
+        }
+      ];
+      const zipBytes = createZipArchive(zipEntries);
+      fs.mkdirSync(path.dirname(exportedZip), { recursive: true });
+      fs.writeFileSync(exportedZip, zipBytes);
+      zipSize = zipBytes.length;
+    }
+
     const summary = {
       outDir: absOut,
       pdf: finalPdf,
       pdfBytes: pdfBytes.length,
+      zip: exportedZip,
+      zipBytes: zipSize,
       documents: [
         { name: 'math-exam', stats: examResult.stats },
         { name: 'stamped-contract', stats: contractResult.stats }
@@ -208,6 +258,9 @@ export async function runCli(argv: string[]): Promise<number> {
         `  2. Stamped Contract: preserved ${contractResult.stats.protectedSealPixels} seal px (${contractResult.stats.sealRegions.length} seal detected), erased ${contractResult.stats.erasedBluePixels} blue px (${contractResult.stats.elapsedMs}ms)`
       );
       console.log(`  PDF exported: ${finalPdf} (${pdfBytes.length} bytes, 2 A4 pages)`);
+      if (exportedZip) {
+        console.log(`  ZIP exported: ${exportedZip} (${zipSize} bytes)`);
+      }
     }
     return 0;
   }
@@ -217,6 +270,10 @@ export async function runCli(argv: string[]): Promise<number> {
     let outPdf = './worksheet.pdf';
     let dpi: 150 | 300 = 150;
     let columns: 1 | 2 = 1;
+    let paperSize: PaperSizePreset = 'A4';
+    let answerSpaceRatio: AnswerSpaceRatio | undefined;
+    let answerSpaceStyle: AnswerSpaceStyle = 'lined';
+    let showHeaderBar = false;
     let title = 'CLEANSCAN MISTAKE WORKSHEET';
     let jsonMode = false;
 
@@ -225,6 +282,24 @@ export async function runCli(argv: string[]): Promise<number> {
       if (arg === '-o' || arg === '--out') outPdf = rest[++i] ?? outPdf;
       else if (arg === '--dpi') dpi = parseFloatFlag(rest[++i], '--dpi') >= 250 ? 300 : 150;
       else if (arg === '--columns') columns = parseFloatFlag(rest[++i], '--columns') >= 2 ? 2 : 1;
+      else if (arg === '--paper') {
+        const rawPaper = (rest[++i] ?? 'A4').toUpperCase();
+        if (rawPaper === 'A4' || rawPaper === 'B5' || rawPaper === '16K') {
+          paperSize = rawPaper;
+        } else {
+          throw new Error(`Unsupported paper size "${rawPaper}". Use: A4 | B5 | 16K`);
+        }
+      } else if (arg === '--answer-space') {
+        const rawPct = parseFloatFlag(rest[++i], '--answer-space');
+        if (rawPct === 0) answerSpaceRatio = 0;
+        else if (rawPct === 30 || rawPct === 0.3) answerSpaceRatio = 0.3;
+        else if (rawPct === 50 || rawPct === 0.5) answerSpaceRatio = 0.5;
+        else throw new Error(`Invalid --answer-space "${rawPct}". Use: 0 | 30 | 50`);
+      } else if (arg === '--answer-style') {
+        const rawStyle = (rest[++i] ?? 'lined').toLowerCase();
+        answerSpaceStyle = rawStyle === 'blank' ? 'blank' : 'lined';
+      } else if (arg === '--header-bar') showHeaderBar = true;
+      else if (arg === '--no-header-bar') showHeaderBar = false;
       else if (arg === '--title') title = rest[++i] ?? title;
       else if (arg === '--json') jsonMode = true;
       else if (!arg.startsWith('-')) inputs.push(arg);
@@ -243,7 +318,11 @@ export async function runCli(argv: string[]): Promise<number> {
 
     const sheets = composeA4Worksheets(problems, {
       dpi,
+      paperSize,
       columns,
+      answerSpaceRatio,
+      answerSpaceStyle,
+      showHeaderBar,
       headerTitle: title,
       showNumbers: true
     });
@@ -254,7 +333,7 @@ export async function runCli(argv: string[]): Promise<number> {
       height: sheet.image.height,
       jpegBytes: encodeJpeg(sheet.image, 92)
     }));
-    const pdfBytes = buildMultiPagePdf(pdfPages, { title });
+    const pdfBytes = buildMultiPagePdf(pdfPages, { title, paperSize });
     const absPdf = path.resolve(outPdf);
     fs.mkdirSync(path.dirname(absPdf), { recursive: true });
     fs.writeFileSync(absPdf, pdfBytes);
@@ -264,9 +343,13 @@ export async function runCli(argv: string[]): Promise<number> {
         JSON.stringify(
           {
             pdf: absPdf,
+            paperSize,
             pages: sheets.length,
             problems: problems.length,
             dpi,
+            answerSpaceRatio: answerSpaceRatio ?? null,
+            answerSpaceStyle,
+            showHeaderBar,
             bytes: pdfBytes.length
           },
           null,
@@ -275,7 +358,7 @@ export async function runCli(argv: string[]): Promise<number> {
       );
     } else {
       console.log(
-        `Composed ${problems.length} crops onto ${sheets.length} A4 page(s) (${dpi} DPI) -> ${absPdf}`
+        `Composed ${problems.length} crops onto ${sheets.length} ${paperSize} page(s) (${dpi} DPI) -> ${absPdf}`
       );
     }
     return 0;
@@ -285,6 +368,8 @@ export async function runCli(argv: string[]): Promise<number> {
     const inputs: string[] = [];
     let outDir = './cleanscan-out';
     let pdfPath: string | undefined;
+    let zipPath: string | undefined;
+    let includeCompareCard = false;
     let format: 'png' | 'jpeg' = 'png';
     let autoUnwarp = false;
     let jsonMode = false;
@@ -294,6 +379,8 @@ export async function runCli(argv: string[]): Promise<number> {
       const arg = rest[i];
       if (arg === '-o' || arg === '--out') outDir = rest[++i] ?? outDir;
       else if (arg === '--pdf') pdfPath = rest[++i];
+      else if (arg === '--zip') zipPath = rest[++i];
+      else if (arg === '--compare-card') includeCompareCard = true;
       else if (arg === '--format') {
         const f = (rest[++i] ?? 'png').toLowerCase();
         format = f === 'jpg' || f === 'jpeg' ? 'jpeg' : 'png';
@@ -336,13 +423,15 @@ export async function runCli(argv: string[]): Promise<number> {
     fs.mkdirSync(absOut, { recursive: true });
 
     const pdfPages: PdfPageInput[] = [];
+    const zipEntries: ZipInputEntry[] = [];
     const resultsSummary: Array<{
       input: string;
       output: string;
       stats: ReturnType<typeof runScanPipeline>['stats'];
     }> = [];
 
-    for (const file of files) {
+    for (let idx = 0; idx < files.length; idx++) {
+      const file = files[idx];
       const img = readImageFile(file);
       const perPageOpts: ScanOptions = { ...opts };
       if (autoUnwarp) {
@@ -363,6 +452,24 @@ export async function runCli(argv: string[]): Promise<number> {
         });
       }
 
+      if (zipPath) {
+        const zipExt = format === 'jpeg' ? 'jpg' : 'png';
+        const pageBytes = format === 'jpeg' ? encodeJpeg(res.image, 92) : encodePng(res.image);
+        zipEntries.push({
+          name: formatBatchPageFilename(idx + 1, base, zipExt),
+          data: pageBytes
+        });
+        if (includeCompareCard) {
+          const card = renderComparisonCard(res.unwarpedOriginal, res.image, {
+            title: `PAGE ${String(idx + 1).padStart(2, '0')} BEFORE / AFTER`
+          });
+          zipEntries.push({
+            name: `comparisons/${formatBatchPageFilename(idx + 1, `${base}_compare`, 'png')}`,
+            data: encodePng(card)
+          });
+        }
+      }
+
       resultsSummary.push({
         input: file,
         output: outPath,
@@ -380,6 +487,16 @@ export async function runCli(argv: string[]): Promise<number> {
       pdfSize = pdfBytes.length;
     }
 
+    let exportedZip: string | undefined;
+    let zipSize = 0;
+    if (zipPath) {
+      exportedZip = path.resolve(zipPath);
+      const zipBytes = createZipArchive(zipEntries);
+      fs.mkdirSync(path.dirname(exportedZip), { recursive: true });
+      fs.writeFileSync(exportedZip, zipBytes);
+      zipSize = zipBytes.length;
+    }
+
     if (jsonMode) {
       console.log(
         JSON.stringify(
@@ -388,6 +505,9 @@ export async function runCli(argv: string[]): Promise<number> {
             outDir: absOut,
             pdf: exportedPdf ?? null,
             pdfBytes: pdfSize,
+            zip: exportedZip ?? null,
+            zipBytes: zipSize,
+            zipEntries: zipEntries.map((e) => e.name),
             files: resultsSummary
           },
           null,
@@ -402,6 +522,9 @@ export async function runCli(argv: string[]): Promise<number> {
       }
       if (exportedPdf) {
         console.log(`✓ PDF exported: ${exportedPdf} (${pdfPages.length} pages, ${pdfSize} bytes)`);
+      }
+      if (exportedZip) {
+        console.log(`✓ ZIP exported: ${exportedZip} (${zipEntries.length} files, ${zipSize} bytes)`);
       }
     }
     return 0;

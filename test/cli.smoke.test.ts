@@ -67,10 +67,11 @@ describe('CleanScan CLI, Codec & Offline Local Server', () => {
     expect(pdfStr).toContain('/Count 2');
   });
 
-  it('executes "cleanscan scan" on a batch directory with preset + multi-page PDF export', async () => {
+  it('executes "cleanscan scan" on a batch directory with preset + multi-page PDF + batch ZIP & comparison cards', async () => {
     const inDir = makeTempDir('cleanscan-in-');
     const outDir = makeTempDir('cleanscan-out-');
     const pdfOut = path.join(outDir, 'batch.pdf');
+    const zipOut = path.join(outDir, 'batch.zip');
 
     const exam = generateProceduralDemoPure('math-exam', 420, 594);
     const contract = generateProceduralDemoPure('stamped-contract', 420, 594);
@@ -87,6 +88,9 @@ describe('CleanScan CLI, Codec & Offline Local Server', () => {
       '--protect-seal',
       '--pdf',
       pdfOut,
+      '--zip',
+      zipOut,
+      '--compare-card',
       '--json'
     ]);
     expect(code).toBe(0);
@@ -94,12 +98,20 @@ describe('CleanScan CLI, Codec & Offline Local Server', () => {
     expect(fs.existsSync(path.join(outDir, '01-exam-clean.png'))).toBe(true);
     expect(fs.existsSync(path.join(outDir, '02-contract-clean.png'))).toBe(true);
     expect(fs.existsSync(pdfOut)).toBe(true);
+    expect(fs.existsSync(zipOut)).toBe(true);
 
     const pdfText = fs.readFileSync(pdfOut).toString('latin1');
     expect(pdfText).toContain('/Count 2');
+
+    // Verify ZIP magic header & EOCD signature with 4 entries (2 pages + 2 comparison cards)
+    const zipBuf = fs.readFileSync(zipOut);
+    expect(zipBuf.readUInt32LE(0)).toBe(0x04034b50);
+    const eocdPos = zipBuf.length - 22;
+    expect(zipBuf.readUInt32LE(eocdPos)).toBe(0x06054b50);
+    expect(zipBuf.readUInt16LE(eocdPos + 10)).toBe(4);
   });
 
-  it('executes "cleanscan compose" to assemble crops onto a numbered A4 worksheet PDF', async () => {
+  it('executes "cleanscan compose" with B5 paper size, 30% lined answer space & header bar', async () => {
     const workDir = makeTempDir('cleanscan-compose-');
     const c1 = path.join(workDir, 'q1.png');
     const c2 = path.join(workDir, 'q2.png');
@@ -114,10 +126,17 @@ describe('CleanScan CLI, Codec & Offline Local Server', () => {
       c2,
       '-o',
       outPdf,
+      '--paper',
+      'B5',
       '--dpi',
       '150',
       '--columns',
-      '2',
+      '1',
+      '--answer-space',
+      '30',
+      '--answer-style',
+      'lined',
+      '--header-bar',
       '--title',
       'MATH ERRORS',
       '--json'
@@ -127,6 +146,7 @@ describe('CleanScan CLI, Codec & Offline Local Server', () => {
     const pdfText = fs.readFileSync(outPdf).toString('latin1');
     expect(pdfText.startsWith('%PDF-1.4\n')).toBe(true);
     expect(pdfText).toContain('/Title (MATH ERRORS)');
+    expect(pdfText).toContain('/MediaBox [0 0 498.90 708.66]');
   });
 
   it('starts offline local server with X-CleanScan-Offline header and blocks path traversal', async () => {

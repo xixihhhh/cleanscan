@@ -1,8 +1,23 @@
 import { RGBAImage } from './types.js';
+import { PAPER_SIZES_MM, PaperSizePreset } from './composer.js';
 
 /** Exact ISO 216 A4 physical dimensions in PDF points (1 pt = 1/72 inch). */
 export const A4_WIDTH_PT = 595.28;
 export const A4_HEIGHT_PT = 841.89;
+
+const MM_TO_PT = 72 / 25.4;
+
+export const PAPER_SIZES_PT: Record<PaperSizePreset, { widthPt: number; heightPt: number }> = {
+  A4: { widthPt: A4_WIDTH_PT, heightPt: A4_HEIGHT_PT },
+  B5: {
+    widthPt: Number((PAPER_SIZES_MM.B5.widthMm * MM_TO_PT).toFixed(2)),
+    heightPt: Number((PAPER_SIZES_MM.B5.heightMm * MM_TO_PT).toFixed(2))
+  },
+  '16K': {
+    widthPt: Number((PAPER_SIZES_MM['16K'].widthMm * MM_TO_PT).toFixed(2)),
+    heightPt: Number((PAPER_SIZES_MM['16K'].heightMm * MM_TO_PT).toFixed(2))
+  }
+};
 
 export type PdfPageInput =
   | {
@@ -21,6 +36,8 @@ export interface PdfExportOptions {
   autoOrientation?: boolean;
   /** Document title metadata */
   title?: string;
+  /** Target physical page size preset: A4 (default), B5, or 16K */
+  paperSize?: PaperSizePreset;
 }
 
 const encoder = new TextEncoder();
@@ -74,6 +91,7 @@ export function buildMultiPagePdf(
 
   const autoOrientation = options.autoOrientation ?? true;
   const title = escapePdfString(options.title ?? 'CleanScan Document');
+  const paperDim = PAPER_SIZES_PT[options.paperSize ?? 'A4'] ?? PAPER_SIZES_PT.A4;
 
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [0]; // object 0 is the free head entry
@@ -133,8 +151,8 @@ export function buildMultiPagePdf(
     const imgH = page.kind === 'jpeg' ? page.height : page.image.height;
 
     const isLandscape = autoOrientation && imgW > imgH;
-    const boxW = isLandscape ? A4_HEIGHT_PT : A4_WIDTH_PT;
-    const boxH = isLandscape ? A4_WIDTH_PT : A4_HEIGHT_PT;
+    const boxW = isLandscape ? paperDim.heightPt : paperDim.widthPt;
+    const boxH = isLandscape ? paperDim.widthPt : paperDim.heightPt;
 
     // Fit image proportionally inside exact A4 page box, centered
     const scale = Math.min(boxW / imgW, boxH / imgH);

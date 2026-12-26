@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Archive,
   ChevronDown,
   Download,
   FileDown,
@@ -27,13 +28,16 @@ import {
   RGBAImage,
   ScanOptions,
   ScanPresetId,
+  ZipInputEntry,
   buildMultiPagePdf,
   clearBrushHistory,
   composeA4Worksheets,
   createBrushHistory,
+  createZipArchive,
   cropImage,
   decodeHeicFile,
   detectDocumentQuadAdvanced,
+  formatBatchPageFilename,
   generateRealisticDemo,
   getHeicFallbackTip,
   hasHeicMagicBytes,
@@ -42,6 +46,7 @@ import {
   pushBrushStroke,
   rasterizePdfFile,
   redoBrushStroke,
+  renderComparisonCard,
   rotateImage90,
   runScanPipeline,
   undoBrushStroke
@@ -253,11 +258,17 @@ export const App: React.FC = () => {
     initialPrefs.customPresets ?? []
   );
   const [crops, setCrops] = useState<CropBox[]>([]);
+  const [zipFormat, setZipFormat] = useState<'png' | 'jpeg'>('png');
+  const [zipIncludeCompare, setZipIncludeCompare] = useState<boolean>(true);
   const [composerOpts, setComposerOpts] = useState<Required<ComposeA4Options>>({
     dpi: initialPrefs.composerOpts?.dpi ?? 300,
+    paperSize: initialPrefs.composerOpts?.paperSize ?? 'A4',
     columns: initialPrefs.composerOpts?.columns ?? 1,
     marginMm: initialPrefs.composerOpts?.marginMm ?? 14,
     answerSpaceMm: initialPrefs.composerOpts?.answerSpaceMm ?? 16,
+    answerSpaceRatio: initialPrefs.composerOpts?.answerSpaceRatio ?? 0.3,
+    answerSpaceStyle: initialPrefs.composerOpts?.answerSpaceStyle ?? 'lined',
+    showHeaderBar: initialPrefs.composerOpts?.showHeaderBar ?? true,
     showNumbers: initialPrefs.composerOpts?.showNumbers ?? true,
     headerTitle: initialPrefs.composerOpts?.headerTitle ?? 'CLEANSCAN MISTAKE WORKSHEET'
   });
@@ -722,6 +733,37 @@ export const App: React.FC = () => {
     notify(t.exportedToast.replace('{name}', fname));
   }, [pages, notify, t.exportedToast]);
 
+  const handleExportAllZip = useCallback(async () => {
+    if (pages.length === 0) return;
+    const mime = zipFormat === 'png' ? 'image/png' : 'image/jpeg';
+    const ext = zipFormat === 'png' ? 'png' : 'jpg';
+    const entries: ZipInputEntry[] = [];
+
+    for (let i = 0; i < pages.length; i++) {
+      const p = pages[i];
+      const pageBytes = await rgbaToEncodedBytes(p.cleanedImage, mime, 0.93);
+      entries.push({
+        name: formatBatchPageFilename(i + 1, p.name, ext),
+        data: pageBytes
+      });
+      if (zipIncludeCompare) {
+        const card = renderComparisonCard(p.unwarpedOriginal, p.cleanedImage, {
+          title: `PAGE ${String(i + 1).padStart(2, '0')} BEFORE / AFTER`
+        });
+        const cardBytes = await rgbaToEncodedBytes(card, 'image/png');
+        entries.push({
+          name: `comparisons/${formatBatchPageFilename(i + 1, `${p.name}_compare`, 'png')}`,
+          data: cardBytes
+        });
+      }
+    }
+
+    const zipBytes = createZipArchive(entries);
+    const fname = `cleanscan-cleaned-${pages.length}p.zip`;
+    triggerDownload(zipBytes, fname, 'application/zip');
+    notify(t.exportedToast.replace('{name}', fname));
+  }, [pages, zipFormat, zipIncludeCompare, notify, t.exportedToast]);
+
   const handleExportWorksheetPdf = useCallback(async () => {
     const map: Record<string, RGBAImage> = {};
     for (const p of pages) map[p.id] = p.cleanedImage;
@@ -755,9 +797,10 @@ export const App: React.FC = () => {
       });
     }
     const pdfBytes = buildMultiPagePdf(pdfInputs, {
-      title: composerOpts.headerTitle || 'CleanScan Mistake Worksheet'
+      title: composerOpts.headerTitle || 'CleanScan Mistake Worksheet',
+      paperSize: composerOpts.paperSize
     });
-    const fname = `cleanscan-worksheet-${sheets.length}p-${composerOpts.dpi}dpi.pdf`;
+    const fname = `cleanscan-worksheet-${composerOpts.paperSize.toLowerCase()}-${sheets.length}p-${composerOpts.dpi}dpi.pdf`;
     triggerDownload(pdfBytes, fname, 'application/pdf');
     notify(t.exportedToast.replace('{name}', fname));
   }, [pages, crops, composerOpts, notify, t.exportedToast]);
@@ -1027,6 +1070,18 @@ export const App: React.FC = () => {
           >
             <Keyboard size={14} />
             <span>{t.shortcutsBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            className="secondary-btn desktop-only-btn"
+            disabled={pages.length === 0}
+            onClick={() => void handleExportAllZip()}
+            data-testid="top-export-zip-btn"
+            title={t.exportZip}
+          >
+            <Archive size={13} />
+            <span>{t.exportZip}</span>
           </button>
 
           <button
@@ -1433,6 +1488,11 @@ export const App: React.FC = () => {
           onExportPng={() => void handleExportCurrentImage('png')}
           onExportJpg={() => void handleExportCurrentImage('jpeg')}
           onExportAllPdf={() => void handleExportAllPdf()}
+          onExportAllZip={() => void handleExportAllZip()}
+          zipFormat={zipFormat}
+          zipIncludeCompare={zipIncludeCompare}
+          onChangeZipFormat={setZipFormat}
+          onChangeZipIncludeCompare={setZipIncludeCompare}
           onExportRecipe={() => {
             if (!activePage) return;
             const json = JSON.stringify(activePage.options, null, 2);

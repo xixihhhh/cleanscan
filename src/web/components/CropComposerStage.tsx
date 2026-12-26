@@ -9,7 +9,10 @@ import {
   X
 } from 'lucide-react';
 import {
+  AnswerSpaceRatio,
   ComposeA4Options,
+  PAPER_SIZES_MM,
+  PaperSizePreset,
   composeA4Worksheets,
   cropImage
 } from '../../engine/composer.js';
@@ -96,8 +99,11 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
     if (sheetPageIdx !== safeSheetIdx) setSheetPageIdx(safeSheetIdx);
   }, [safeSheetIdx, sheetPageIdx]);
 
-  // Fit both panes responsively
+  // Fit both panes responsively (adapts cleanly to A4 / B5 / 16K aspect ratio)
   useEffect(() => {
+    const paperDim = PAPER_SIZES_MM[composerOpts.paperSize] ?? PAPER_SIZES_MM.A4;
+    const sheetW = currentSheet?.image.width ?? Math.round((paperDim.widthMm * 150) / 25.4);
+    const sheetH = currentSheet?.image.height ?? Math.round((paperDim.heightMm * 150) / 25.4);
     const updateSizes = () => {
       if (srcContainerRef.current && activeImage) {
         const aw = Math.max(180, srcContainerRef.current.clientWidth - 28);
@@ -111,10 +117,10 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
       if (previewContainerRef.current) {
         const aw = Math.max(180, previewContainerRef.current.clientWidth - 28);
         const ah = Math.max(180, previewContainerRef.current.clientHeight - 28);
-        const sc = Math.min(aw / 1240, ah / 1754);
+        const sc = Math.min(aw / sheetW, ah / sheetH);
         setSheetFit({
-          w: Math.round(1240 * sc),
-          h: Math.round(1754 * sc)
+          w: Math.round(sheetW * sc),
+          h: Math.round(sheetH * sc)
         });
       }
     };
@@ -123,7 +129,7 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
     if (srcContainerRef.current) ro.observe(srcContainerRef.current);
     if (previewContainerRef.current) ro.observe(previewContainerRef.current);
     return () => ro.disconnect();
-  }, [activeImage]);
+  }, [activeImage, composerOpts.paperSize, currentSheet]);
 
   useEffect(() => {
     if (srcCanvasRef.current && activeImage) {
@@ -190,12 +196,12 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
 
   return (
     <>
-      <div className="stage-toolbar">
+      <div className="stage-toolbar composer-toolbar">
         <div className="toolbar-group">
           <button
             type="button"
             className="secondary-btn"
-            style={{ height: 28 }}
+            style={{ height: 28, padding: '0 8px' }}
             onClick={onAutoSampleCrops}
           >
             <Sparkles size={12} />
@@ -204,13 +210,27 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
           <button
             type="button"
             className="icon-btn"
-            style={{ height: 28 }}
+            style={{ height: 28, padding: '0 8px', whiteSpace: 'nowrap' }}
             disabled={crops.length === 0}
             onClick={onClearCrops}
           >
             <Trash2 size={12} />
             <span>{t.composerClearCrops}</span>
           </button>
+
+          <div className="segmented" aria-label={t.composerPaperSize} data-testid="paper-size-selector">
+            {(['A4', 'B5', '16K'] as PaperSizePreset[]).map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                className={`seg-btn mono ${composerOpts.paperSize === sz ? 'active' : ''}`}
+                onClick={() => onComposerOptsChange({ paperSize: sz })}
+                data-testid={`paper-size-${sz.toLowerCase()}`}
+              >
+                {sz}
+              </button>
+            ))}
+          </div>
 
           <div className="segmented">
             <button
@@ -228,6 +248,68 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
               {t.composerCol2}
             </button>
           </div>
+        </div>
+
+        <div className="toolbar-group">
+          <button
+            type="button"
+            className="secondary-btn"
+            style={{ height: 28, padding: '0 9px' }}
+            disabled={!currentSheet}
+            onClick={() => onExportWorksheetPng(safeSheetIdx)}
+          >
+            <Download size={12} />
+            <span>{t.composerExportPng}</span>
+          </button>
+          <button
+            type="button"
+            className="primary-cta"
+            style={{ height: 28, padding: '0 10px' }}
+            disabled={crops.length === 0}
+            onClick={onExportWorksheetPdf}
+          >
+            <FileDown size={13} />
+            <span>{t.composerExportPdf}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="composer-practice-bar" data-testid="practice-sheet-options">
+        <div className="composer-practice-group">
+          <span className="composer-practice-label">{t.composerAnswerGap}</span>
+          <div className="segmented">
+            {([0, 0.3, 0.5] as AnswerSpaceRatio[]).map((ratio) => (
+              <button
+                key={ratio}
+                type="button"
+                className={`seg-btn mono ${composerOpts.answerSpaceRatio === ratio ? 'active' : ''}`}
+                onClick={() => onComposerOptsChange({ answerSpaceRatio: ratio })}
+                data-testid={`answer-space-${Math.round(ratio * 100)}`}
+              >
+                {Math.round(ratio * 100)}%
+              </button>
+            ))}
+          </div>
+          {composerOpts.answerSpaceRatio > 0 && (
+            <div className="segmented">
+              <button
+                type="button"
+                className={`seg-btn ${composerOpts.answerSpaceStyle === 'lined' ? 'active' : ''}`}
+                onClick={() => onComposerOptsChange({ answerSpaceStyle: 'lined' })}
+                data-testid="answer-style-lined"
+              >
+                {t.composerAnswerLined}
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${composerOpts.answerSpaceStyle === 'blank' ? 'active' : ''}`}
+                onClick={() => onComposerOptsChange({ answerSpaceStyle: 'blank' })}
+                data-testid="answer-style-blank"
+              >
+                {t.composerAnswerBlank}
+              </button>
+            </div>
+          )}
 
           <div className="segmented">
             <button
@@ -247,55 +329,17 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
           </div>
         </div>
 
-        <div className="toolbar-group">
-          <button
-            type="button"
-            className="secondary-btn"
-            style={{ height: 28 }}
-            disabled={!currentSheet}
-            onClick={() => onExportWorksheetPng(safeSheetIdx)}
-          >
-            <Download size={12} />
-            <span>{t.composerExportPng}</span>
-          </button>
-          <button
-            type="button"
-            className="primary-cta"
-            style={{ height: 28 }}
-            disabled={crops.length === 0}
-            onClick={onExportWorksheetPdf}
-          >
-            <FileDown size={13} />
-            <span>{t.composerExportPdf}</span>
-          </button>
-        </div>
-      </div>
-
-      <div
-        style={{
-          padding: '6px 14px',
-          fontSize: 11.5,
-          color: 'var(--ink-secondary)',
-          background: 'var(--surface)',
-          borderBottom: '1px solid var(--hairline)',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8
-        }}
-      >
-        <span>{t.composerHint}</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <input
-            type="text"
-            className="archival-input mono"
-            style={{ width: 196, height: 24, fontSize: 11 }}
-            value={composerOpts.headerTitle}
-            onChange={(e) => onComposerOptsChange({ headerTitle: e.target.value })}
-            placeholder={t.composerSheetTitle}
-          />
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap', cursor: 'pointer' }}>
+        <div className="composer-practice-group">
+          <label className="composer-check-label">
+            <input
+              type="checkbox"
+              checked={composerOpts.showHeaderBar}
+              onChange={(e) => onComposerOptsChange({ showHeaderBar: e.target.checked })}
+              data-testid="header-bar-toggle"
+            />
+            <span>{t.composerHeaderBar}</span>
+          </label>
+          <label className="composer-check-label">
             <input
               type="checkbox"
               checked={composerOpts.showNumbers}
@@ -303,6 +347,14 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
             />
             <span>{t.composerShowNumbers}</span>
           </label>
+          <input
+            type="text"
+            className="archival-input mono"
+            style={{ width: 162, height: 24, fontSize: 11 }}
+            value={composerOpts.headerTitle}
+            onChange={(e) => onComposerOptsChange({ headerTitle: e.target.value })}
+            placeholder={t.composerSheetTitle}
+          />
         </div>
       </div>
 
@@ -409,10 +461,15 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
             </div>
           </div>
 
-          {/* Right Pane: Live Paginated A4 Printable Worksheet */}
+          {/* Right Pane: Live Paginated A4 / B5 / 16K Printable Worksheet */}
           <div className="composer-pane">
             <div className="composer-pane-head">
-              <span>A4 {composerOpts.dpi} DPI</span>
+              <span className="mono">
+                {composerOpts.paperSize} · {composerOpts.dpi} DPI
+                {composerOpts.answerSpaceRatio > 0
+                  ? ` · +${Math.round(composerOpts.answerSpaceRatio * 100)}%`
+                  : ''}
+              </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 {composedSheets.length > 1 && (
                   <>
