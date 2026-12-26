@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "CleanScan 净扫台 — Offline Document Scanner",
+  "short_name": "CleanScan",
+  "description": "100% local-first offline document scanner — erase exam handwriting, flatten shadowed contracts, and preserve red official seals with zero cloud upload.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7F6F2",
+  "theme_color": "#0C0C0E",
+  "categories": ["productivity", "utilities", "education"],
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

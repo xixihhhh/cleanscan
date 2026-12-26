@@ -5,6 +5,20 @@ export interface Translations {
   brandSub: string;
   offlineBadge: string;
   offlineTooltip: string;
+  installAppBtn: string;
+  pwaInstalledBadge: string;
+  pwaModalTitle: string;
+  pwaModalDesc: string;
+  pwaSwActive: string;
+  pwaSwPending: string;
+  pwaInstallNow: string;
+  pwaGuideChromeTitle: string;
+  pwaGuideChromeDesc: string;
+  pwaGuideSafariTitle: string;
+  pwaGuideSafariDesc: string;
+  pwaGuideZipTitle: string;
+  pwaGuideZipDesc: string;
+  pwaInstalledToast: string;
   modeCompare: string;
   modePerspective: string;
   modeComposer: string;
@@ -45,6 +59,7 @@ export interface Translations {
   brushRestore: string;
   brushSize: string;
   brushUndo: string;
+  brushRedo: string;
   brushClear: string;
   brushHelpSeal: string;
   brushHelpErase: string;
@@ -68,6 +83,11 @@ export interface Translations {
   perspAppliedToast: string;
   perspRevertedToast: string;
   perspDetectedToast: string;
+  perspFullFrameToast: string;
+  perspConfidenceLabel: string;
+  perspMethodSobel: string;
+  perspMethodLum: string;
+  perspMethodFull: string;
   // Composer stage
   composerTitle: string;
   composerHint: string;
@@ -129,6 +149,7 @@ export interface Translations {
   shortcutModes: string;
   shortcutBrushSize: string;
   shortcutUndo: string;
+  shortcutRedo: string;
   shortcutPages: string;
   shortcutExport: string;
   shortcutTheme: string;
@@ -143,6 +164,20 @@ export const DICTIONARY: Record<Locale, Translations> = {
     brandSub: '净扫台',
     offlineBadge: '100% 本地离线',
     offlineTooltip: '所有像素算法在浏览器本地内存运行，零云端上传、零水印',
+    installAppBtn: '安装离线桌面版',
+    pwaInstalledBadge: '已作为离线应用运行',
+    pwaModalTitle: '安装 CleanScan 净扫台离线桌面版',
+    pwaModalDesc: '安装后将作为独立离线窗口运行，内置 Service Worker 本地缓存，彻底断开 Wi-Fi 也能秒开去手写与导出 PDF。',
+    pwaSwActive: '离线缓存引擎已就绪（Cache-First）',
+    pwaSwPending: '首次加载后自动缓存全部本地资源',
+    pwaInstallNow: '立即安装到桌面 / 应用列表',
+    pwaGuideChromeTitle: 'Chrome / Edge 桌面端',
+    pwaGuideChromeDesc: '点击地址栏右侧的「安装 CleanScan」图标，或在菜单中选择「投放、保存和分享 → 安装网页应用」。',
+    pwaGuideSafariTitle: 'Safari (macOS / iOS)',
+    pwaGuideSafariDesc: 'macOS 点击「文件 → 添加到程序坞」；iOS 点击底部分享按钮选择「添加到主屏幕」。',
+    pwaGuideZipTitle: '无网机房 / 本地 CLI',
+    pwaGuideZipDesc: '也可以运行 npx cleanscan serve 或下载 Release 离线压缩包在局域网永久使用。',
+    pwaInstalledToast: 'CleanScan 已成功安装为本地离线应用',
     modeCompare: '去手写对照',
     modePerspective: '四点透视校正',
     modeComposer: '错题拼版 A4',
@@ -176,21 +211,22 @@ export const DICTIONARY: Record<Locale, Translations> = {
     zoomFit: '适应画面',
     brushLabel: '局部修图笔刷',
     brushNone: '拉帘指针',
-    brushSealKeep: '红章保留笔',
-    brushErase: '手动橡皮笔',
-    brushRestore: '笔迹还原笔',
+    brushSealKeep: '保护印章/文字',
+    brushErase: '擦除笔迹',
+    brushRestore: '还原原图',
     brushSize: '笔刷半径',
     brushUndo: '撤销笔迹',
+    brushRedo: '重做笔迹',
     brushClear: '清空笔刷',
-    brushHelpSeal: '在红章区域涂抹，强制锁定原始朱红印文不被擦除',
-    brushHelpErase: '在残留铅笔灰或污渍处涂抹，直接还原为纯白纸面',
-    brushHelpRestore: '在误擦的图表或细线处涂抹，恢复原始墨迹',
+    brushHelpSeal: '在红章、签名或细线文字上涂抹，强制锁定不被擦除',
+    brushHelpErase: '在残留手写、铅笔灰或污渍处涂抹，直接擦为纯白纸面',
+    brushHelpRestore: '在需要恢复原始拍摄像素的区域涂抹',
     metricSeals: '保护红章',
     metricErased: '清除手写',
     metricUniformity: '光照均匀度',
     metricLocalRam: '纯本地内存',
-    perspHint: '拖动四个朱红角点贴合纸张四角，点击「应用透视校正」输出方正平面',
-    perspAutoDetect: '自动识别纸边',
+    perspHint: '拖动四个朱红角点贴合纸张四角，或点击「自动检测四角」通过 Sobel 轮廓定位',
+    perspAutoDetect: '自动检测四角',
     perspReset: '重置四角',
     perspApply: '应用透视校正',
     perspRevert: '还原未校正原图',
@@ -201,7 +237,12 @@ export const DICTIONARY: Record<Locale, Translations> = {
     aspectLetter: '美标 Letter',
     perspAppliedToast: '已完成 3×3 单应性透视展平',
     perspRevertedToast: '已恢复原始未校正图像',
-    perspDetectedToast: '已自动定位文档四边角点',
+    perspDetectedToast: 'Sobel 轮廓已定位四角（置信度 {conf}%）',
+    perspFullFrameToast: '纸张已铺满画面，保持全幅四角',
+    perspConfidenceLabel: '轮廓置信度',
+    perspMethodSobel: 'Sobel 边缘轮廓',
+    perspMethodLum: '亮纸边界轮廓',
+    perspMethodFull: '全幅无裁边',
     composerTitle: '错题框选与 300DPI A4 自动拼版',
     composerHint: '在左侧净扫试卷上拖拽框选错题区域，右侧实时排入可打印 A4 错题卷',
     composerCropsCount: '已选错题',
@@ -260,6 +301,7 @@ export const DICTIONARY: Record<Locale, Translations> = {
     shortcutModes: '切换 去手写 / 透视校正 / 错题拼版',
     shortcutBrushSize: '增大 / 减小修图笔刷半径',
     shortcutUndo: '撤销上一笔手动修图',
+    shortcutRedo: '重做已撤销的修图笔迹',
     shortcutPages: '切换上一页 / 下一页',
     shortcutExport: '一键导出全部页 A4 PDF',
     shortcutTheme: '切换暖白纸面 / 纯黑暗房',
@@ -272,6 +314,20 @@ export const DICTIONARY: Record<Locale, Translations> = {
     brandSub: 'Archival Studio',
     offlineBadge: '100% Offline Local',
     offlineTooltip: 'All pixel-level CV algorithms execute strictly inside local browser RAM — zero network uploads, zero watermarks.',
+    installAppBtn: 'Install Offline App',
+    pwaInstalledBadge: 'Running as Offline App',
+    pwaModalTitle: 'Install CleanScan Offline Desktop App',
+    pwaModalDesc: 'Install CleanScan as a standalone offline PWA. Its cache-first Service Worker stores the entire studio locally so you can erase handwriting and export PDFs even in Airplane Mode.',
+    pwaSwActive: 'Offline Service Worker active (Cache-First)',
+    pwaSwPending: 'Caching local shell on first load',
+    pwaInstallNow: 'Install to Desktop Now',
+    pwaGuideChromeTitle: 'Chrome / Edge Desktop',
+    pwaGuideChromeDesc: 'Click the Install icon on the right side of the address bar, or open Menu → Cast, save, and share → Install CleanScan.',
+    pwaGuideSafariTitle: 'Safari (macOS / iOS)',
+    pwaGuideSafariDesc: 'On macOS choose File → Add to Dock; on iOS tap Share → Add to Home Screen.',
+    pwaGuideZipTitle: 'Air-Gapped Local Server / CLI',
+    pwaGuideZipDesc: 'Run "npx cleanscan serve" or unzip the standalone offline archive from GitHub Releases.',
+    pwaInstalledToast: 'CleanScan installed as an offline desktop app',
     modeCompare: 'Handwriting & Split',
     modePerspective: '4-Corner Unwarp',
     modeComposer: 'Mistake A4 Composer',
@@ -305,21 +361,22 @@ export const DICTIONARY: Record<Locale, Translations> = {
     zoomFit: 'Fit',
     brushLabel: 'Retouch Brushes',
     brushNone: 'Curtain Pointer',
-    brushSealKeep: 'Seal-Keep Brush',
-    brushErase: 'Manual Eraser',
-    brushRestore: 'Restore Ink',
+    brushSealKeep: 'Protect Seal/Text',
+    brushErase: 'Erase Mark',
+    brushRestore: 'Restore Raw',
     brushSize: 'Radius',
-    brushUndo: 'Undo',
+    brushUndo: 'Undo Brush',
+    brushRedo: 'Redo Brush',
     brushClear: 'Clear',
-    brushHelpSeal: 'Paint over any seal or stamp to lock its crimson ink against red erasure.',
-    brushHelpErase: 'Paint over stubborn smudges or pencil marks to turn them pure paper white.',
-    brushHelpRestore: 'Paint over delicate diagrams or lines to restore original ink.',
+    brushHelpSeal: 'Paint over official seals, signatures, or fine printed text to lock them against erasure.',
+    brushHelpErase: 'Paint over stubborn handwriting, smudges, or pencil marks to turn them pure paper white.',
+    brushHelpRestore: 'Paint over delicate diagrams or lines to restore untouched original pixels.',
     metricSeals: 'Seals Protected',
     metricErased: 'Ink Erased',
     metricUniformity: 'Lighting Evenness',
     metricLocalRam: 'Local RAM Only',
-    perspHint: 'Drag the four vermilion handles to the document corners, then apply homography unwarp.',
-    perspAutoDetect: 'Auto-Detect Quad',
+    perspHint: 'Drag the four vermilion handles to the document corners, or click Auto-Detect Corners (Sobel contour finder).',
+    perspAutoDetect: 'Auto-Detect Corners',
     perspReset: 'Reset Corners',
     perspApply: 'Apply Unwarp',
     perspRevert: 'Revert Raw Photo',
@@ -330,7 +387,12 @@ export const DICTIONARY: Record<Locale, Translations> = {
     aspectLetter: 'US Letter',
     perspAppliedToast: 'Applied 3×3 homography perspective unwarp',
     perspRevertedToast: 'Restored original raw capture',
-    perspDetectedToast: 'Detected document quad corners',
+    perspDetectedToast: 'Sobel contour locked 4 corners ({conf}% confidence)',
+    perspFullFrameToast: 'Document fills frame — kept full-frame corners',
+    perspConfidenceLabel: 'Confidence',
+    perspMethodSobel: 'Sobel Edge Contour',
+    perspMethodLum: 'Paper Boundary Contour',
+    perspMethodFull: 'Full Frame',
     composerTitle: 'Mistake Region Cropper & 300DPI A4 Composer',
     composerHint: 'Drag boxes around wrong problems on the cleaned page to compose printable numbered A4 sheets.',
     composerCropsCount: 'Selected Crops',
@@ -389,6 +451,7 @@ export const DICTIONARY: Record<Locale, Translations> = {
     shortcutModes: 'Switch Split / Perspective / A4 Composer',
     shortcutBrushSize: 'Decrease / increase retouch brush size',
     shortcutUndo: 'Undo last manual brush stroke',
+    shortcutRedo: 'Redo undone manual brush stroke',
     shortcutPages: 'Previous / next page in filmstrip',
     shortcutExport: 'Export all pages as A4 PDF',
     shortcutTheme: 'Toggle Warm Alabaster / Pure Obsidian',

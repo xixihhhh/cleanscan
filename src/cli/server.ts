@@ -12,7 +12,10 @@ const MIME_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
   '.ico': 'image/x-icon',
   '.wasm': 'application/wasm',
   '.txt': 'text/plain; charset=utf-8'
@@ -112,6 +115,7 @@ export async function startLocalStudioServer(options: {
     rootDir,
     close: () =>
       new Promise<void>((resolve, reject) => {
+        server.closeAllConnections?.();
         server.close((err) => (err ? reject(err) : resolve()));
       })
   };

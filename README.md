@@ -4,16 +4,22 @@
 
 # CleanScan · 净扫台
 
-**100% Local-First Offline Document Scanner — Erase Exam Handwriting, Flatten Shadowed Contracts & Preserve Red Official Seals.**
+**100% Local-First Offline PWA Document Scanner — Erase Exam Handwriting, Auto-Detect Document Corners, Flatten Shadowed Contracts & Preserve Red Official Seals.**
 
-*Zero cloud upload · Zero watermark · Free open-source alternative to CamScanner / 扫描全能王 / 试卷宝*
+*Zero cloud upload · Zero watermark · Installable Offline PWA · Free open-source alternative to CamScanner / 扫描全能王 / 试卷宝*
 
-[![Live Offline Studio](https://img.shields.io/badge/Live_Studio-xixihhhh.github.io%2Fcleanscan-0C0C0E?style=flat-square)](https://xixihhhh.github.io/cleanscan/)
+[![Live Offline Studio](https://img.shields.io/badge/Live_Offline_PWA-xixihhhh.github.io%2Fcleanscan-0C0C0E?style=flat-square)](https://xixihhhh.github.io/cleanscan/)
 [![CI](https://img.shields.io/github/actions/workflow/status/xixihhhh/cleanscan/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/xixihhhh/cleanscan/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/xixihhhh/cleanscan?style=flat-square&color=DC2626)](https://github.com/xixihhhh/cleanscan/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-53514B?style=flat-square)](LICENSE)
 
-[**Launch Zero-Install Web Studio →**](https://xixihhhh.github.io/cleanscan/) · [**简体中文文档**](README.zh-CN.md) · [**CLI Quickstart**](#cli--local-server)
+[**Launch Installable Offline PWA →**](https://xixihhhh.github.io/cleanscan/) · [**简体中文文档**](README.zh-CN.md) · [**CLI Quickstart**](#cli--local-server)
+
+<br />
+
+<img src="docs/assets/demo.gif" alt="CleanScan v0.2.0 Interactive Demo — Split Curtain, Manual Brush Undo/Redo, Sobel Auto-Detect Corners & Red Seal Protection" width="100%" />
+
+*Live interactive recording: sliding the archival split curtain across a shadowed math exam → manual `Erase Mark` retouch brush with Undo/Redo → 1-click Sobel `Auto-Detect Corners` on a skewed contract → Obsidian Dark Mode with automatic red official seal protection.*
 
 </div>
 
@@ -57,7 +63,9 @@ No fake CSS filters. Every stage operates directly on raw `Uint8ClampedArray` RG
 | --- | --- | --- |
 | **`src/engine/illumination.ts`** | Multi-scale whiteness-maximizing morphological dilation (`lum - 0.65 * chroma`) + 2-pass separable box blur + division normalization `255 * src / bg` | Eliminates harsh diagonal smartphone shadows, fold creases & yellow lamp cast without washing out crimson seals |
 | **`src/engine/handwriting.ts`** | HSV + perceptual luminance/chroma ink separation + 2px dilated `blackPrintHalo` + connected-component circular ring detector (4-quadrant balance + 12-sector perimeter test) | Independently erases **Blue Pen**, **Red Grading Marks**, and **Light Graphite Pencil** while preserving crisp black print AND **Official Red Seals** |
-| **`src/engine/perspective.ts`** | Exact 3×3 planar homography solver via partial-pivoting Gaussian elimination + bilinear backward pixel warp + desk-border auto quad detector | Flattens skewed photos into razor-straight `Auto`, `A4 Portrait`, `A4 Landscape`, or `US Letter` documents |
+| **`src/engine/quad-detect.ts`** | Multi-channel 3×3 Sobel gradient edge map + convex hull + exact $O(k^2)$ max-area inscribed quadrilateral corner finder + edge-normal support scoring | 1-click **Auto-Detect Corners** locates skewed document sheets on dark, wooden, or isoluminant colored desks with live confidence readout |
+| **`src/engine/brush-history.ts`** | Immutable Undo/Redo stroke stack (`Erase Mark` & `Protect Seal/Text`) | Real interactive manual canvas retouching with `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` and live brush radius preview |
+| **`src/engine/perspective.ts`** | Exact 3×3 planar homography solver via partial-pivoting Gaussian elimination + bilinear backward pixel warp | Flattens skewed photos into razor-straight `Auto`, `A4 Portrait`, `A4 Landscape`, or `US Letter` documents |
 | **`src/engine/composer.ts`** | Multi-crop 2D flow composer with embedded pure-TS 5×7 archival bitmap renderer | Lays out selected mistake regions with margins, headers & `01 / 02 / 03` badges onto ISO 216 A4 sheets (`2480×3508` @ 300 DPI) |
 | **`src/engine/pdf.ts`** | Pure-JS zero-dependency `%PDF-1.4` binary generator (`/DCTDecode` JPEG & lossless `/DeviceRGB`, exact `xref` offsets) | Exports watermark-free multi-page PDFs sized to exact ISO A4 (`595.28 × 841.89 pt`) |
 
@@ -65,9 +73,10 @@ No fake CSS filters. Every stage operates directly on raw `Uint8ClampedArray` RG
 
 ## Desktop-Grade Web Studio Features
 
-- **Zero-Install Live Offline Web Studio**: Open [xixihhhh.github.io/cleanscan](https://xixihhhh.github.io/cleanscan/) or download the standalone offline ZIP from Releases. Works even with Wi-Fi turned off.
+- **True Offline Installable PWA**: Open [xixihhhh.github.io/cleanscan](https://xixihhhh.github.io/cleanscan/) and click **Install Offline App** (`manifest.webmanifest` + cache-first `sw.js` Service Worker), or download the standalone offline ZIP from Releases. Launches cleanly even in Airplane Mode.
+- **Automatic Sobel 4-Corner Edge Detection**: 1-click **Auto-Detect Corners** in 4-Corner Unwarp finds skewed sheet corners via multi-channel Sobel contours and displays live confidence telemetry before applying 3×3 homography unwarp.
 - **Multi-Page Batch Filmstrip**: Drag-and-drop multiple PNG/JPG/WebP scans, paste screenshots directly with `Ctrl/Cmd + V`, reorder, rotate 90°, duplicate, or **Sync Settings to All Pages** in one click.
-- **Retouch Brush Studio**: Paint directly on any page with **Seal-Keep Brush** (lock arbitrary/faded red stamps), **Manual Eraser Brush**, or **Restore Ink Brush**, with Undo (`Ctrl/Cmd + Z`).
+- **Interactive Manual Retouch Brush Studio**: Paint directly on the canvas with **Erase Mark** (clean stray smudges/pencil to pure paper white), **Protect Seal/Text** (lock arbitrary crimson stamps, signatures, or fine printed text against erasure), or **Restore Raw**, backed by full **Undo (`Ctrl/Cmd + Z`) & Redo (`Ctrl/Cmd + Shift + Z`)** history.
 - **4 Archival Presets + Custom Presets**: Built-in `Blank Exam`, `Contract + Seal`, `Notes Shadow Fix`, `Archival B&W`, plus `localStorage`-persisted custom presets and JSON scan recipe export/import (compatible with CLI `--config`).
 - **Full Bilingual UI (`简体中文` / `English`)** + **Warm Alabaster / Pure Obsidian Theme** + **Keyboard Shortcuts Modal (`?`)**.
 - **Built-In Procedural Demo Documents**: Test Math Exam, Stamped Contract, and Physics Notes in 1 click without uploading your own files first.
@@ -115,7 +124,7 @@ npm install
 
 npm run dev        # Local Vite dev studio
 npm run typecheck  # Strict TypeScript (Web + CLI)
-npm test           # 47 deterministic pixel-level CV & CLI tests
+npm test           # 58 deterministic pixel-level CV, quad-detect, brush & CLI tests
 npm run build      # Build dist/ CLI + docs/ offline Web Studio
 ```
 

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Download,
   FileDown,
   Grid2x2,
   Keyboard,
@@ -10,23 +11,30 @@ import {
 } from 'lucide-react';
 import {
   AspectPreset,
+  BrushHistoryState,
   BrushStroke,
   CropBox,
   DEFAULT_SCAN_OPTIONS,
   PRESET_OPTIONS,
   PdfPageInput,
   ProcessingStats,
+  QuadDetectionResult,
   QuadPoints,
   RGBAImage,
   ScanOptions,
   ScanPresetId,
   buildMultiPagePdf,
+  clearBrushHistory,
   composeA4Worksheets,
+  createBrushHistory,
   cropImage,
-  detectDocumentQuad,
+  detectDocumentQuadAdvanced,
   generateRealisticDemo,
+  pushBrushStroke,
+  redoBrushStroke,
   rotateImage90,
-  runScanPipeline
+  runScanPipeline,
+  undoBrushStroke
 } from '../engine/index.js';
 import { ComposeA4Options } from '../engine/composer.js';
 import { DemoDocumentKind } from '../engine/samples.js';
@@ -51,6 +59,12 @@ import {
   InspectorPanel
 } from './components/InspectorPanel.js';
 import { ShortcutsModal } from './components/ShortcutsModal.js';
+import { PwaInstallModal } from './components/PwaInstallModal.js';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
 
 type StudioMode = 'compare' | 'perspective' | 'composer';
 type ThemeMode = 'light' | 'dark';
@@ -61,11 +75,12 @@ interface DocumentPage {
   demoKind?: DemoDocumentKind;
   rawImage: RGBAImage;
   draftQuad: QuadPoints;
+  quadDetection: QuadDetectionResult | null;
   appliedQuad?: QuadPoints;
   aspectPreset: AspectPreset;
   options: ScanOptions;
   activePreset: ScanPresetId | string | null;
-  brushStrokes: BrushStroke[];
+  brushHistory: BrushHistoryState;
   // Cached computed pipeline outputs
   unwarpedOriginal: RGBAImage;
   cleanedImage: RGBAImage;
@@ -119,7 +134,8 @@ function buildProcessedPage(
   appliedQuad?: QuadPoints,
   aspectPreset: AspectPreset = 'auto',
   brushStrokes: BrushStroke[] = [],
-  demoKind?: DemoDocumentKind
+  demoKind?: DemoDocumentKind,
+  quadDetection: QuadDetectionResult | null = null
 ): DocumentPage {
   const quad = draftQuad ?? fullImageQuad(rawImage.width, rawImage.height);
   const res = runScanPipeline(rawImage, {
@@ -134,11 +150,12 @@ function buildProcessedPage(
     demoKind,
     rawImage,
     draftQuad: quad,
+    quadDetection,
     appliedQuad,
     aspectPreset,
     options,
     activePreset,
-    brushStrokes,
+    brushHistory: createBrushHistory(brushStrokes),
     unwarpedOriginal: res.unwarpedOriginal,
     cleanedImage: res.image,
     stats: res.stats,
@@ -180,6 +197,17 @@ export const App: React.FC = () => {
   const [brushRadius, setBrushRadius] = useState<number>(0.028);
   const [holdingSpace, setHoldingSpace] = useState<boolean>(false);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+  const [showInstallModal, setShowInstallModal] = useState<boolean>(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isPwaInstalled, setIsPwaInstalled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      Boolean((window.navigator as { standalone?: boolean }).standalone)
+    );
+  });
+  const [swReady, setSwReady] = useState<boolean>(false);
   const [customPresets, setCustomPresets] = useState<CustomPresetItem[]>(
     initialPrefs.customPresets ?? []
   );
@@ -213,6 +241,48 @@ export const App: React.FC = () => {
     document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
     savePersistedPrefs({ locale, theme, customPresets, composerOpts });
   }, [locale, theme, customPresets, composerOpts]);
+
+  // Listen to PWA install prompt & Service Worker readiness
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setIsPwaInstalled(true);
+      setDeferredInstallPrompt(null);
+      setShowInstallModal(false);
+      notify(DICTIONARY[locale].pwaInstalledToast);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then(() => setSwReady(true))
+        .catch(() => {});
+    }
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, [locale, notify]);
+
+  const handleInstallClick = useCallback(async () => {
+    if (deferredInstallPrompt) {
+      const promptEvent = deferredInstallPrompt;
+      setDeferredInstallPrompt(null);
+      try {
+        await promptEvent.prompt();
+        await promptEvent.userChoice;
+        return;
+      } catch {
+        // Fall through to clean install guide modal
+      }
+    }
+    setShowInstallModal(true);
+  }, [deferredInstallPrompt]);
 
   // Boot with 2 preloaded high-res realistic procedural demos (Math Exam + Stamped Contract)
   useEffect(() => {
@@ -272,10 +342,11 @@ export const App: React.FC = () => {
         options?: ScanOptions;
         activePreset?: ScanPresetId | string | null;
         draftQuad?: QuadPoints;
+        quadDetection?: QuadDetectionResult | null;
         appliedQuad?: QuadPoints | undefined;
         hasExplicitAppliedQuad?: boolean;
         aspectPreset?: AspectPreset;
-        brushStrokes?: BrushStroke[];
+        brushHistory?: BrushHistoryState;
       }
     ) => {
       setPages((prev) =>
@@ -287,17 +358,19 @@ export const App: React.FC = () => {
           const activePreset =
             next.activePreset !== undefined ? next.activePreset : p.activePreset;
           const draftQuad = next.draftQuad ?? p.draftQuad;
+          const quadDetection =
+            next.quadDetection !== undefined ? next.quadDetection : p.quadDetection;
           const appliedQuad = next.hasExplicitAppliedQuad
             ? next.appliedQuad
             : p.appliedQuad;
           const aspectPreset = next.aspectPreset ?? p.aspectPreset;
-          const brushStrokes = next.brushStrokes ?? p.brushStrokes;
+          const brushHistory = next.brushHistory ?? p.brushHistory;
 
           const res = runScanPipeline(rawImage, {
             ...options,
             quad: appliedQuad,
             aspectPreset,
-            brushStrokes
+            brushStrokes: brushHistory.strokes
           });
           return {
             ...p,
@@ -305,9 +378,10 @@ export const App: React.FC = () => {
             options,
             activePreset,
             draftQuad,
+            quadDetection,
             appliedQuad,
             aspectPreset,
-            brushStrokes,
+            brushHistory,
             unwarpedOriginal: res.unwarpedOriginal,
             cleanedImage: res.image,
             stats: res.stats,
@@ -330,7 +404,7 @@ export const App: React.FC = () => {
       for (const file of list) {
         try {
           const rgba = await fileToRgbaImage(file);
-          const detected = detectDocumentQuad(rgba);
+          const detected = detectDocumentQuadAdvanced(rgba);
           const id = `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
           added.push(
             buildProcessedPage(
@@ -339,9 +413,12 @@ export const App: React.FC = () => {
               rgba,
               { ...DEFAULT_SCAN_OPTIONS },
               'contract',
-              detected,
+              detected.quad,
               undefined,
-              'auto'
+              'auto',
+              [],
+              undefined,
+              detected
             )
           );
         } catch {
@@ -527,8 +604,9 @@ export const App: React.FC = () => {
         setShowShortcuts((v) => !v);
         return;
       }
-      if (e.key === 'Escape' && showShortcuts) {
-        setShowShortcuts(false);
+      if (e.key === 'Escape') {
+        if (showShortcuts) setShowShortcuts(false);
+        if (showInstallModal) setShowInstallModal(false);
         return;
       }
       if (e.code === 'Space' && mode === 'compare') {
@@ -537,10 +615,26 @@ export const App: React.FC = () => {
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && activePage) {
-        if (activePage.brushStrokes.length > 0) {
+        if (e.shiftKey) {
+          if (activePage.brushHistory.redoStack.length > 0) {
+            e.preventDefault();
+            reprocessPage(activePage.id, (p) => ({
+              brushHistory: redoBrushStroke(p.brushHistory)
+            }));
+          }
+        } else if (activePage.brushHistory.strokes.length > 0) {
           e.preventDefault();
           reprocessPage(activePage.id, (p) => ({
-            brushStrokes: p.brushStrokes.slice(0, -1)
+            brushHistory: undoBrushStroke(p.brushHistory)
+          }));
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y' && activePage) {
+        if (activePage.brushHistory.redoStack.length > 0) {
+          e.preventDefault();
+          reprocessPage(activePage.id, (p) => ({
+            brushHistory: redoBrushStroke(p.brushHistory)
           }));
         }
         return;
@@ -580,7 +674,7 @@ export const App: React.FC = () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [activePage, pages, mode, showShortcuts, reprocessPage, handleExportAllPdf]);
+  }, [activePage, pages, mode, showShortcuts, showInstallModal, reprocessPage, handleExportAllPdf]);
 
   const cleanedPagesMap = useMemo(() => {
     const m: Record<string, RGBAImage> = {};
@@ -645,6 +739,19 @@ export const App: React.FC = () => {
             <span className="offline-dot" />
             <span>{t.offlineBadge}</span>
           </div>
+
+          {!isPwaInstalled && (
+            <button
+              type="button"
+              className="icon-btn install-btn"
+              onClick={() => void handleInstallClick()}
+              title={t.installAppBtn}
+              data-testid="pwa-install-btn"
+            >
+              <Download size={13} />
+              <span>{t.installAppBtn}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -722,9 +829,10 @@ export const App: React.FC = () => {
               return {
                 rawImage: rotated,
                 draftQuad: fullImageQuad(rotated.width, rotated.height),
+                quadDetection: null,
                 appliedQuad: undefined,
                 hasExplicitAppliedQuad: true,
-                brushStrokes: []
+                brushHistory: clearBrushHistory()
               };
             });
           }}
@@ -741,7 +849,9 @@ export const App: React.FC = () => {
               target.draftQuad,
               target.appliedQuad,
               target.aspectPreset,
-              [...target.brushStrokes]
+              [...target.brushHistory.strokes],
+              target.demoKind,
+              target.quadDetection
             );
             setPages((prev) => [...prev, dup]);
             setActivePageId(dupId);
@@ -767,7 +877,7 @@ export const App: React.FC = () => {
                   ...templateOpts,
                   quad: p.appliedQuad,
                   aspectPreset: p.aspectPreset,
-                  brushStrokes: p.brushStrokes
+                  brushStrokes: p.brushHistory.strokes
                 });
                 return {
                   ...p,
@@ -811,20 +921,26 @@ export const App: React.FC = () => {
               onBrushModeChange={setBrushMode}
               brushRadius={brushRadius}
               onBrushRadiusChange={setBrushRadius}
-              brushStrokesCount={activePage.brushStrokes.length}
+              brushStrokesCount={activePage.brushHistory.strokes.length}
+              canRedoBrush={activePage.brushHistory.redoStack.length > 0}
               onAddBrushStroke={(stroke) => {
                 reprocessPage(activePage.id, (p) => ({
-                  brushStrokes: [...p.brushStrokes, stroke]
+                  brushHistory: pushBrushStroke(p.brushHistory, stroke)
                 }));
               }}
               onUndoBrush={() => {
                 reprocessPage(activePage.id, (p) => ({
-                  brushStrokes: p.brushStrokes.slice(0, -1)
+                  brushHistory: undoBrushStroke(p.brushHistory)
+                }));
+              }}
+              onRedoBrush={() => {
+                reprocessPage(activePage.id, (p) => ({
+                  brushHistory: redoBrushStroke(p.brushHistory)
                 }));
               }}
               onClearBrush={() => {
                 reprocessPage(activePage.id, () => ({
-                  brushStrokes: []
+                  brushHistory: clearBrushHistory()
                 }));
               }}
               holdingOriginalPeek={holdingSpace}
@@ -834,6 +950,7 @@ export const App: React.FC = () => {
               t={t}
               rawImage={activePage.rawImage}
               quad={activePage.draftQuad}
+              quadDetection={activePage.quadDetection}
               aspectPreset={activePage.aspectPreset}
               hasAppliedUnwarp={Boolean(activePage.appliedQuad)}
               onQuadChange={(quad) => {
@@ -851,13 +968,24 @@ export const App: React.FC = () => {
                 );
               }}
               onAutoDetect={() => {
-                const quad = detectDocumentQuad(activePage.rawImage);
+                const detected = detectDocumentQuadAdvanced(activePage.rawImage);
                 setPages((prev) =>
                   prev.map((p) =>
-                    p.id === activePage.id ? { ...p, draftQuad: quad } : p
+                    p.id === activePage.id
+                      ? { ...p, draftQuad: detected.quad, quadDetection: detected }
+                      : p
                   )
                 );
-                notify(t.perspDetectedToast);
+                if (detected.method === 'full-frame') {
+                  notify(t.perspFullFrameToast);
+                } else {
+                  notify(
+                    t.perspDetectedToast.replace(
+                      '{conf}',
+                      String(Math.round(detected.confidence * 100))
+                    )
+                  );
+                }
               }}
               onResetCorners={() => {
                 const quad = fullImageQuad(
@@ -1020,6 +1148,17 @@ export const App: React.FC = () => {
 
       {showShortcuts && (
         <ShortcutsModal t={t} onClose={() => setShowShortcuts(false)} />
+      )}
+
+      {showInstallModal && (
+        <PwaInstallModal
+          t={t}
+          canNativeInstall={Boolean(deferredInstallPrompt)}
+          isInstalled={isPwaInstalled}
+          swReady={swReady}
+          onNativeInstall={() => void handleInstallClick()}
+          onClose={() => setShowInstallModal(false)}
+        />
       )}
 
       {toast && <div className="toast-pill">{toast}</div>}

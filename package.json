@@ -1,6 +1,6 @@
 {
   "name": "cleanscan",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "100% local-first offline document scanner — erase exam handwriting, flatten shadowed contracts, and preserve red official seals. Zero cloud upload, zero watermark.",
   "type": "module",
   "license": "MIT",
@@ -45,7 +45,7 @@
   ],
   "scripts": {
     "dev": "vite",
-    "build:web": "node -e \"require('fs').rmSync('docs/studio-assets',{recursive:true,force:true})\" && vite build",
+    "build:web": "node -e \"require('fs').rmSync('docs/studio-assets',{recursive:true,force:true})\" && vite build && node scripts/generate-pwa-sw.mjs",
     "build:cli": "tsc -p tsconfig.cli.json && node scripts/chmod-cli.mjs",
     "build": "npm run build:cli && npm run build:web",
     "preview": "vite preview",

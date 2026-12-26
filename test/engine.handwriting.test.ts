@@ -257,6 +257,32 @@ describe('Color-Space Handwriting Eraser & Red Official Seal Protection', () => 
     expect(res.image.data[sIdx] - res.image.data[sIdx + 1]).toBeGreaterThan(120);
   });
 
+  it('protects non-red signatures and light text under the manual Protect Seal/Text brush', () => {
+    const img = createSolidImage(200, 200, 252, 252, 252, 255);
+    // Blue signature on left (protected by brush) and blue scratch on right (erased)
+    paintRect(img, 30, 90, 30, 16, 26, 74, 210);
+    paintRect(img, 140, 90, 30, 16, 26, 74, 210);
+
+    const res = eraseHandwriting(img, img, {
+      ...DEFAULT_SCAN_OPTIONS,
+      eraseBlue: true,
+      brushStrokes: [
+        { id: 'prot-1', mode: 'seal-keep', radius: 0.14, points: [{ x: 0.22, y: 0.49 }] }
+      ]
+    });
+
+    // Left blue signature protected cleanly
+    const leftPx = (98 * 200 + 45) * 4;
+    expect(res.image.data[leftPx + 2]).toBeGreaterThan(180);
+    expect(res.image.data[leftPx]).toBeLessThan(60);
+
+    // Right unprotected blue stroke erased to archival white
+    const rightPx = (98 * 200 + 155) * 4;
+    expect(res.image.data[rightPx]).toBeGreaterThan(245);
+    expect(res.image.data[rightPx + 1]).toBeGreaterThan(245);
+    expect(res.image.data[rightPx + 2]).toBeGreaterThan(245);
+  });
+
   it('rejects symmetric red teacher X cross-out marks from official seal protection', () => {
     const img = createSolidImage(320, 320, 252, 252, 252, 255);
     // Draw a bold symmetric 64x64 red teacher "X"

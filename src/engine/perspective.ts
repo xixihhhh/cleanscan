@@ -1,5 +1,5 @@
 import { AspectPreset, Point2D, QuadPoints, RGBAImage } from './types.js';
-import { rgbLuminance } from './color.js';
+import { detectDocumentQuadAdvanced } from './quad-detect.js';
 
 /** 3x3 planar homography matrix in row-major order (9 numbers, h[8] = 1). */
 export type HomographyMatrix = [
@@ -279,107 +279,10 @@ export function rotateImage90(src: RGBAImage, stepsClockwise = 1): RGBAImage {
 }
 
 /**
- * Auto-detect a bright paper sheet quad sitting on a darker desk background.
- * Uses corner-projection extrema on downsampled bright-paper mask; falls back
- * gracefully to clean inset quad if paper fills the entire frame.
+ * Auto-detect a paper sheet quad sitting on a desk background.
+ * Delegates to the multi-channel Sobel + convex hull contour corner finder
+ * in `quad-detect.ts` and returns the 4 ordered corners [TL, TR, BR, BL].
  */
 export function detectDocumentQuad(src: RGBAImage): QuadPoints {
-  const { width, height, data } = src;
-  const scale = Math.max(1, Math.floor(Math.max(width, height) / 240));
-  const sw = Math.max(16, Math.floor(width / scale));
-  const sh = Math.max(16, Math.floor(height / scale));
-
-  // Estimate border darkness vs interior brightness
-  let borderSum = 0;
-  let borderCount = 0;
-  let centerSum = 0;
-  let centerCount = 0;
-
-  const lums = new Float32Array(sw * sh);
-  for (let y = 0; y < sh; y++) {
-    const sy = Math.min(height - 1, y * scale);
-    for (let x = 0; x < sw; x++) {
-      const sx = Math.min(width - 1, x * scale);
-      const i = (sy * width + sx) * 4;
-      const l = rgbLuminance(data[i], data[i + 1], data[i + 2]);
-      lums[y * sw + x] = l;
-      if (x < 3 || x >= sw - 3 || y < 3 || y >= sh - 3) {
-        borderSum += l;
-        borderCount++;
-      } else if (x > sw * 0.25 && x < sw * 0.75 && y > sh * 0.25 && y < sh * 0.75) {
-        centerSum += l;
-        centerCount++;
-      }
-    }
-  }
-
-  const borderMean = borderSum / Math.max(1, borderCount);
-  const centerMean = centerSum / Math.max(1, centerCount);
-
-  // If image has no visible darker desk surround, return clean full frame
-  if (centerMean - borderMean < 22) {
-    return [
-      { x: 0, y: 0 },
-      { x: width - 1, y: 0 },
-      { x: width - 1, y: height - 1 },
-      { x: 0, y: height - 1 }
-    ];
-  }
-
-  const threshold = borderMean + (centerMean - borderMean) * 0.42;
-
-  let tlScore = Infinity;
-  let trScore = -Infinity;
-  let brScore = -Infinity;
-  let blScore = Infinity;
-  let tl: Point2D = { x: 0, y: 0 };
-  let tr: Point2D = { x: width - 1, y: 0 };
-  let br: Point2D = { x: width - 1, y: height - 1 };
-  let bl: Point2D = { x: 0, y: height - 1 };
-  let paperPixels = 0;
-
-  for (let y = 1; y < sh - 1; y++) {
-    for (let x = 1; x < sw - 1; x++) {
-      const idx = y * sw + x;
-      if (lums[idx] < threshold) continue;
-      // Require 3x3 neighborhood support to reject isolated noise specks
-      let brightNeighbors = 0;
-      if (lums[idx - 1] >= threshold) brightNeighbors++;
-      if (lums[idx + 1] >= threshold) brightNeighbors++;
-      if (lums[idx - sw] >= threshold) brightNeighbors++;
-      if (lums[idx + sw] >= threshold) brightNeighbors++;
-      if (brightNeighbors < 2) continue;
-
-      paperPixels++;
-      const sum = x + y;
-      const diff = x - y;
-      if (sum < tlScore) {
-        tlScore = sum;
-        tl = { x: Math.round(x * scale), y: Math.round(y * scale) };
-      }
-      if (diff > trScore) {
-        trScore = diff;
-        tr = { x: Math.round(x * scale), y: Math.round(y * scale) };
-      }
-      if (sum > brScore) {
-        brScore = sum;
-        br = { x: Math.round(x * scale), y: Math.round(y * scale) };
-      }
-      if (diff < blScore) {
-        blScore = diff;
-        bl = { x: Math.round(x * scale), y: Math.round(y * scale) };
-      }
-    }
-  }
-
-  if (paperPixels < sw * sh * 0.15) {
-    return [
-      { x: 0, y: 0 },
-      { x: width - 1, y: 0 },
-      { x: width - 1, y: height - 1 },
-      { x: 0, y: height - 1 }
-    ];
-  }
-
-  return [tl, tr, br, bl];
+  return detectDocumentQuadAdvanced(src).quad;
 }

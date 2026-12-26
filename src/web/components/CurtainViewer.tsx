@@ -4,6 +4,7 @@ import {
   MoveHorizontal,
   Paintbrush,
   RotateCcw,
+  RotateCw,
   ShieldCheck,
   Trash2,
   ZoomIn,
@@ -30,8 +31,10 @@ interface CurtainViewerProps {
   brushRadius: number;
   onBrushRadiusChange: (r: number) => void;
   brushStrokesCount: number;
+  canRedoBrush: boolean;
   onAddBrushStroke: (stroke: BrushStroke) => void;
   onUndoBrush: () => void;
+  onRedoBrush: () => void;
   onClearBrush: () => void;
   holdingOriginalPeek: boolean;
 }
@@ -50,8 +53,10 @@ export const CurtainViewer: React.FC<CurtainViewerProps> = ({
   brushRadius,
   onBrushRadiusChange,
   brushStrokesCount,
+  canRedoBrush,
   onAddBrushStroke,
   onUndoBrush,
+  onRedoBrush,
   onClearBrush,
   holdingOriginalPeek
 }) => {
@@ -66,6 +71,7 @@ export const CurtainViewer: React.FC<CurtainViewerProps> = ({
   const [zoom, setZoom] = useState<number>(1);
   const [fitDims, setFitDims] = useState<{ w: number; h: number }>({ w: 560, h: 790 });
   const [draggingSplit, setDraggingSplit] = useState(false);
+  const [hoverPoint, setHoverPoint] = useState<Point2D | null>(null);
   const activeStrokeRef = useRef<Point2D[] | null>(null);
 
   // Measure viewport to fit sheet crisply inside the lightbox frame
@@ -155,6 +161,9 @@ export const CurtainViewer: React.FC<CurtainViewerProps> = ({
   const handlePointerMove = (e: React.PointerEvent) => {
     const pt = getNormalizedPoint(e);
     if (!pt) return;
+    if (brushMode !== 'none') {
+      setHoverPoint(pt);
+    }
 
     if (activeStrokeRef.current) {
       activeStrokeRef.current.push(pt);
@@ -239,21 +248,23 @@ export const CurtainViewer: React.FC<CurtainViewerProps> = ({
             </button>
             <button
               type="button"
-              className={`seg-btn brush-seal ${brushMode === 'seal-keep' ? 'active' : ''}`}
-              onClick={() => onBrushModeChange(brushMode === 'seal-keep' ? 'none' : 'seal-keep')}
-              title={t.brushSealKeep}
-            >
-              <ShieldCheck size={12} />
-              <span>{t.brushSealKeep}</span>
-            </button>
-            <button
-              type="button"
               className={`seg-btn ${brushMode === 'erase' ? 'active' : ''}`}
               onClick={() => onBrushModeChange(brushMode === 'erase' ? 'none' : 'erase')}
               title={t.brushErase}
+              data-testid="brush-erase-btn"
             >
               <Eraser size={12} />
               <span>{t.brushErase}</span>
+            </button>
+            <button
+              type="button"
+              className={`seg-btn brush-seal ${brushMode === 'seal-keep' ? 'active' : ''}`}
+              onClick={() => onBrushModeChange(brushMode === 'seal-keep' ? 'none' : 'seal-keep')}
+              title={t.brushSealKeep}
+              data-testid="brush-protect-btn"
+            >
+              <ShieldCheck size={12} />
+              <span>{t.brushSealKeep}</span>
             </button>
             <button
               type="button"
@@ -281,14 +292,16 @@ export const CurtainViewer: React.FC<CurtainViewerProps> = ({
             </div>
           )}
 
-          {brushStrokesCount > 0 && (
-            <div className="toolbar-group">
+          {(brushStrokesCount > 0 || canRedoBrush) && (
+            <div className="toolbar-group" style={{ gap: 4 }}>
               <button
                 type="button"
                 className="icon-btn"
                 style={{ height: 26, padding: '0 7px' }}
+                disabled={brushStrokesCount === 0}
                 onClick={onUndoBrush}
                 title={t.brushUndo}
+                data-testid="brush-undo-btn"
               >
                 <RotateCcw size={12} />
               </button>
@@ -296,11 +309,27 @@ export const CurtainViewer: React.FC<CurtainViewerProps> = ({
                 type="button"
                 className="icon-btn"
                 style={{ height: 26, padding: '0 7px' }}
-                onClick={onClearBrush}
-                title={t.brushClear}
+                disabled={!canRedoBrush}
+                onClick={onRedoBrush}
+                title={t.brushRedo}
+                data-testid="brush-redo-btn"
               >
-                <Trash2 size={12} />
+                <RotateCw size={12} />
               </button>
+              {brushStrokesCount > 0 && (
+                <>
+                  <span className="brush-count-badge mono">{brushStrokesCount}</span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    style={{ height: 26, padding: '0 7px' }}
+                    onClick={onClearBrush}
+                    title={t.brushClear}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -400,6 +429,7 @@ export const CurtainViewer: React.FC<CurtainViewerProps> = ({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
+            onPointerLeave={() => setHoverPoint(null)}
           >
             {/* Base layer: Cleaned archival document */}
             <canvas
@@ -463,6 +493,35 @@ export const CurtainViewer: React.FC<CurtainViewerProps> = ({
                 zIndex: 7
               }}
             />
+
+            {/* Precision circular brush cursor indicator */}
+            {brushMode !== 'none' && hoverPoint && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: hoverPoint.x * dispW,
+                  top: hoverPoint.y * dispH,
+                  width: Math.max(10, brushRadius * 2 * dispW),
+                  height: Math.max(10, brushRadius * 2 * dispW),
+                  transform: 'translate(-50%, -50%)',
+                  borderRadius: '50%',
+                  border:
+                    brushMode === 'seal-keep'
+                      ? '1.5px solid #DC2626'
+                      : brushMode === 'erase'
+                        ? '1.5px solid #0C0C0E'
+                        : '1.5px dashed #0C0C0E',
+                  background:
+                    brushMode === 'seal-keep'
+                      ? 'rgba(220, 38, 38, 0.14)'
+                      : brushMode === 'erase'
+                        ? 'rgba(255, 255, 255, 0.48)'
+                        : 'rgba(12, 12, 14, 0.12)',
+                  pointerEvents: 'none',
+                  zIndex: 8
+                }}
+              />
+            )}
 
             {/* Curtain Labels & Draggable Archival Handle */}
             {effectiveView === 'split' && (

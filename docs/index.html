@@ -3,18 +3,89 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CleanScan 净扫台 — Offline Document Scanner & Handwriting Eraser</title>
+    <title>CleanScan 净扫台 — Offline Document Scanner &amp; Handwriting Eraser</title>
     <meta
       name="description"
-      content="100% local-first offline document scanner — erase exam handwriting, remove phone shadows, flatten skewed contracts, and preserve red official seals with zero cloud upload."
+      content="100% local-first offline PWA document scanner — erase exam handwriting, auto-detect document corners with Sobel contour vision, flatten shadowed contracts, and preserve red official seals with zero cloud upload."
     />
+    <meta name="theme-color" content="#0C0C0E" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="CleanScan" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="canonical" href="https://xixihhhh.github.io/cleanscan/" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./assets/icon-192.png" />
     <link
       rel="icon"
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230C0C0E'/%3E%3Cpath d='M7 11V7h4M25 11V7h-4M7 21v4h4M25 21v4h-4' stroke='%23F7F6F2' stroke-width='2' fill='none' stroke-linecap='square'/%3E%3Cline x1='7' y1='16' x2='25' y2='16' stroke='%23DC2626' stroke-width='2'/%3E%3C/svg%3E"
     />
-    <script type="module" crossorigin src="./studio-assets/index-DCgIpBqG.js"></script>
-    <link rel="stylesheet" crossorigin href="./studio-assets/index-DhiZnLqf.css">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CleanScan 净扫台" />
+    <meta property="og:url" content="https://xixihhhh.github.io/cleanscan/" />
+    <meta
+      property="og:title"
+      content="CleanScan 净扫台 — Offline Document Scanner &amp; Handwriting Eraser"
+    />
+    <meta
+      property="og:description"
+      content="Erase exam handwriting, remove phone shadows, auto-detect 4-corner document edges, and protect crimson official seals — 100% in local browser RAM with zero cloud upload."
+    />
+    <meta
+      property="og:image"
+      content="https://xixihhhh.github.io/cleanscan/assets/social-preview.png"
+    />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="CleanScan 净扫台 — Offline Document Scanner &amp; Handwriting Eraser"
+    />
+    <meta
+      name="twitter:description"
+      content="100% local-first offline PWA document scanner &amp; handwriting eraser with Sobel auto-corner detection, manual retouch brushes, and red official seal protection."
+    />
+    <meta
+      name="twitter:image"
+      content="https://xixihhhh.github.io/cleanscan/assets/social-preview.png"
+    />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "CleanScan (净扫台)",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Web PWA, macOS, Windows, Linux",
+        "softwareVersion": "0.2.0",
+        "url": "https://xixihhhh.github.io/cleanscan/",
+        "downloadUrl": "https://github.com/xixihhhh/cleanscan/releases",
+        "codeRepository": "https://github.com/xixihhhh/cleanscan",
+        "license": "https://opensource.org/licenses/MIT",
+        "image": "https://xixihhhh.github.io/cleanscan/assets/social-preview.png",
+        "description": "100% local-first offline PWA document scanner — erase exam handwriting, remove phone shadows, auto-detect document corners with Sobel contour vision, preserve red official seals, and export 300DPI watermark-free A4 PDFs.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "featureList": [
+          "100% offline installable PWA with zero cloud upload",
+          "Automatic Sobel contour 4-corner document quad detector",
+          "Interactive manual Erase Mark and Protect Seal/Text brushes with Undo/Redo",
+          "Automatic crimson official seal protection",
+          "300DPI watermark-free A4 PDF & mistake worksheet composer"
+        ]
+      }
+    </script>
+    <script type="module" crossorigin src="./studio-assets/index-CA5mEPOH.js"></script>
+    <link rel="stylesheet" crossorigin href="./studio-assets/index-CWDHFj-R.css">
   </head>
   <body>
     <div id="root"></div>

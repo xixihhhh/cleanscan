@@ -1,5 +1,7 @@
 export * from './types.js';
 export * from './color.js';
+export * from './quad-detect.js';
+export * from './brush-history.js';
 export * from './perspective.js';
 export * from './illumination.js';
 export * from './handwriting.js';

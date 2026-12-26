@@ -13,6 +13,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ t, onClose }) =>
     ['1 / 2 / 3', t.shortcutModes],
     ['[ / ]', t.shortcutBrushSize],
     ['Ctrl / ⌘ + Z', t.shortcutUndo],
+    ['Ctrl / ⌘ + Shift + Z', t.shortcutRedo],
     ['↑ / ↓', t.shortcutPages],
     ['Ctrl / ⌘ + E', t.shortcutExport],
     ['T', t.shortcutTheme],

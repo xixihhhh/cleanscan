@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, RotateCcw, Scan, Undo2 } from 'lucide-react';
 import { AspectPreset, QuadPoints, RGBAImage } from '../../engine/types.js';
+import { QuadDetectionResult } from '../../engine/quad-detect.js';
 import { drawRgbaToCanvas } from '../canvasUtils.js';
 import { Translations } from '../i18n.js';
 
@@ -8,6 +9,7 @@ interface PerspectiveOverlayProps {
   t: Translations;
   rawImage: RGBAImage;
   quad: QuadPoints;
+  quadDetection: QuadDetectionResult | null;
   aspectPreset: AspectPreset;
   hasAppliedUnwarp: boolean;
   onQuadChange: (quad: QuadPoints) => void;
@@ -24,6 +26,7 @@ export const PerspectiveOverlay: React.FC<PerspectiveOverlayProps> = ({
   t,
   rawImage,
   quad,
+  quadDetection,
   aspectPreset,
   hasAppliedUnwarp,
   onQuadChange,
@@ -114,6 +117,7 @@ export const PerspectiveOverlay: React.FC<PerspectiveOverlayProps> = ({
             className="secondary-btn"
             style={{ height: 28 }}
             onClick={onAutoDetect}
+            data-testid="auto-detect-corners-btn"
           >
             <Scan size={13} />
             <span>{t.perspAutoDetect}</span>
@@ -186,9 +190,22 @@ export const PerspectiveOverlay: React.FC<PerspectiveOverlayProps> = ({
         }}
       >
         <span>{t.perspHint}</span>
-        <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
-          TL({quad[0].x},{quad[0].y}) · BR({quad[2].x},{quad[2].y})
-        </span>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+          {quadDetection && (
+            <span className="quad-badge mono">
+              {quadDetection.method === 'sobel-contour'
+                ? t.perspMethodSobel
+                : quadDetection.method === 'luminance-contour'
+                  ? t.perspMethodLum
+                  : t.perspMethodFull}
+              {quadDetection.confidence > 0 &&
+                ` · ${Math.round(quadDetection.confidence * 100)}%`}
+            </span>
+          )}
+          <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+            TL({quad[0].x},{quad[0].y}) · BR({quad[2].x},{quad[2].y})
+          </span>
+        </div>
       </div>
 
       <div

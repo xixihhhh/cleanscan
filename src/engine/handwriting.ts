@@ -444,14 +444,15 @@ export function eraseHandwriting(
     const chroma = rgbChroma(r, g, b);
     const isCoreBlackPrint = chroma <= 26 && lum <= inkThr * 0.76;
 
-    const inSealMask =
-      sealDetection.mask[p] === 1 ||
-      (brushes.sealKeep !== null && brushes.sealKeep[p] === 1);
+    const autoSealMask = sealDetection.mask[p] === 1;
+    const manualProtectMask = brushes.sealKeep !== null && brushes.sealKeep[p] === 1;
+    const inSealMask = autoSealMask || manualProtectMask;
 
     let eraseAlpha = 0;
     let isProtectedSealPixel = false;
+    let isManuallyProtectedInk = false;
 
-    // 1. Check Red Official Seal protection BEFORE red/blue erasure
+    // 1. Check Red Official Seal & Manual Protect Seal/Text Brush BEFORE ink erasure
     const redW = redInkWeight(r, g, b, options.redSensitivity);
     if (inSealMask && redW > 0.14) {
       isProtectedSealPixel = true;
@@ -462,10 +463,13 @@ export function eraseHandwriting(
         g = clampByte(g * (1 - sealBoost * 0.28));
         b = clampByte(b * (1 - sealBoost * 0.28));
       }
+    } else if (manualProtectMask) {
+      // Protect Seal/Text brush locks non-red signatures, diagrams, and faded print from erasure
+      isManuallyProtectedInk = true;
     }
 
     // 2. Blue pen erasure
-    if (!isProtectedSealPixel && !isCoreBlackPrint && options.eraseBlue) {
+    if (!isProtectedSealPixel && !isManuallyProtectedInk && !isCoreBlackPrint && options.eraseBlue) {
       const bw = blueInkWeight(r, g, b, options.blueSensitivity);
       if (bw > 0.08) {
         eraseAlpha = Math.max(eraseAlpha, bw);
@@ -473,17 +477,18 @@ export function eraseHandwriting(
       }
     }
 
-    // 3. Red pen / teacher grading erasure (skipping protected official seals!)
-    if (!isProtectedSealPixel && !isCoreBlackPrint && options.eraseRed) {
+    // 3. Red pen / teacher grading erasure (skipping protected official seals & manual protect!)
+    if (!isProtectedSealPixel && !isManuallyProtectedInk && !isCoreBlackPrint && options.eraseRed) {
       if (redW > 0.08) {
         eraseAlpha = Math.max(eraseAlpha, redW);
         if (redW > 0.25) erasedRedPixels++;
       }
     }
 
-    // 4. Pencil / light-stroke gray handwriting erasure (outside core printed text halo)
+    // 4. Pencil / light-stroke gray handwriting erasure (outside core printed text halo & manual protect)
     if (
       !isProtectedSealPixel &&
+      !isManuallyProtectedInk &&
       options.erasePencil &&
       printHalo !== null &&
       printHalo[p] === 0 &&
