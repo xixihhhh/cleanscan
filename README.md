@@ -1,0 +1,128 @@
+<div align="center">
+
+<img src="docs/assets/social-preview.png" alt="CleanScan Archival Lightbox Studio" width="100%" />
+
+# CleanScan · 净扫台
+
+**100% Local-First Offline Document Scanner — Erase Exam Handwriting, Flatten Shadowed Contracts & Preserve Red Official Seals.**
+
+*Zero cloud upload · Zero watermark · Free open-source alternative to CamScanner / 扫描全能王 / 试卷宝*
+
+[![Live Offline Studio](https://img.shields.io/badge/Live_Studio-xixihhhh.github.io%2Fcleanscan-0C0C0E?style=flat-square)](https://xixihhhh.github.io/cleanscan/)
+[![CI](https://img.shields.io/github/actions/workflow/status/xixihhhh/cleanscan/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/xixihhhh/cleanscan/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/xixihhhh/cleanscan?style=flat-square&color=DC2626)](https://github.com/xixihhhh/cleanscan/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-53514B?style=flat-square)](LICENSE)
+
+[**Launch Zero-Install Web Studio →**](https://xixihhhh.github.io/cleanscan/) · [**简体中文文档**](README.zh-CN.md) · [**CLI Quickstart**](#cli--local-server)
+
+</div>
+
+---
+
+## Why CleanScan?
+
+Scanning a child's exam paper to print a blank re-test sheet, or photographing a stamped business contract at home, shouldn't force you to upload private documents to commercial clouds, sit through ads, or pay subscriptions just to remove watermarks.
+
+**CleanScan** ships real deterministic pixel-level computer vision in pure TypeScript — running **100% inside local browser RAM** (zero external network requests, verifiable in DevTools) and in a cross-platform **Node.js CLI** with zero native dependencies.
+
+---
+
+## Studio Previews
+
+### 1. Real-Time Split Curtain — Exam Handwriting & Shadow Removal (Warm Alabaster Lightbox)
+
+![CleanScan Light Studio — Math Exam Handwriting Eraser](docs/assets/studio-light-exam.png)
+
+*Left: smartphone-captured exam with diagonal phone shadow, warm yellow cast, blue ballpoint solutions, graphite pencil notes, and red teacher grading marks. Right: spotless 300DPI blank archival sheet.*
+
+### 2. Red Official Seal Protection — Stamped Contract in Obsidian Dark Mode
+
+![CleanScan Dark Studio — Red Official Seal Protection](docs/assets/studio-dark-contract.png)
+
+*Blue margin notes, red reviewer checkmarks, desk skew, and corner lamp shadow vanish — while the crimson circular official seal (`★ 净扫台数字档案演示专用章`) is automatically detected by spatial ring geometry and preserved sharp and vivid.*
+
+### 3. Mistake-Problem Region Cropper & 300DPI A4 Worksheet Composer
+
+![CleanScan Mistake A4 Composer](docs/assets/studio-composer-a4.png)
+
+*Drag-select wrong questions across multi-page exams to auto-compose crisp numbered printable A4 worksheets (1-column or 2-column, 150/300 DPI) with re-working space and instant PDF export.*
+
+---
+
+## Deterministic Computer-Vision Engine
+
+No fake CSS filters. Every stage operates directly on raw `Uint8ClampedArray` RGBA pixels in `src/engine/` and is backed by pixel-level Vitest assertions:
+
+| Module | Algorithm | What It Solves |
+| --- | --- | --- |
+| **`src/engine/illumination.ts`** | Multi-scale whiteness-maximizing morphological dilation (`lum - 0.65 * chroma`) + 2-pass separable box blur + division normalization `255 * src / bg` | Eliminates harsh diagonal smartphone shadows, fold creases & yellow lamp cast without washing out crimson seals |
+| **`src/engine/handwriting.ts`** | HSV + perceptual luminance/chroma ink separation + 2px dilated `blackPrintHalo` + connected-component circular ring detector (4-quadrant balance + 12-sector perimeter test) | Independently erases **Blue Pen**, **Red Grading Marks**, and **Light Graphite Pencil** while preserving crisp black print AND **Official Red Seals** |
+| **`src/engine/perspective.ts`** | Exact 3×3 planar homography solver via partial-pivoting Gaussian elimination + bilinear backward pixel warp + desk-border auto quad detector | Flattens skewed photos into razor-straight `Auto`, `A4 Portrait`, `A4 Landscape`, or `US Letter` documents |
+| **`src/engine/composer.ts`** | Multi-crop 2D flow composer with embedded pure-TS 5×7 archival bitmap renderer | Lays out selected mistake regions with margins, headers & `01 / 02 / 03` badges onto ISO 216 A4 sheets (`2480×3508` @ 300 DPI) |
+| **`src/engine/pdf.ts`** | Pure-JS zero-dependency `%PDF-1.4` binary generator (`/DCTDecode` JPEG & lossless `/DeviceRGB`, exact `xref` offsets) | Exports watermark-free multi-page PDFs sized to exact ISO A4 (`595.28 × 841.89 pt`) |
+
+---
+
+## Desktop-Grade Web Studio Features
+
+- **Zero-Install Live Offline Web Studio**: Open [xixihhhh.github.io/cleanscan](https://xixihhhh.github.io/cleanscan/) or download the standalone offline ZIP from Releases. Works even with Wi-Fi turned off.
+- **Multi-Page Batch Filmstrip**: Drag-and-drop multiple PNG/JPG/WebP scans, paste screenshots directly with `Ctrl/Cmd + V`, reorder, rotate 90°, duplicate, or **Sync Settings to All Pages** in one click.
+- **Retouch Brush Studio**: Paint directly on any page with **Seal-Keep Brush** (lock arbitrary/faded red stamps), **Manual Eraser Brush**, or **Restore Ink Brush**, with Undo (`Ctrl/Cmd + Z`).
+- **4 Archival Presets + Custom Presets**: Built-in `Blank Exam`, `Contract + Seal`, `Notes Shadow Fix`, `Archival B&W`, plus `localStorage`-persisted custom presets and JSON scan recipe export/import (compatible with CLI `--config`).
+- **Full Bilingual UI (`简体中文` / `English`)** + **Warm Alabaster / Pure Obsidian Theme** + **Keyboard Shortcuts Modal (`?`)**.
+- **Built-In Procedural Demo Documents**: Test Math Exam, Stamped Contract, and Physics Notes in 1 click without uploading your own files first.
+
+---
+
+## CLI & Local Server
+
+Install or run directly with Node.js `>= 20`:
+
+```bash
+# Run built-in realistic demo (generates before/after PNGs + 2-page A4 PDF)
+npx cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf
+
+# Batch-clean a folder of shadowed exam sheets into a blank multi-page A4 PDF
+npx cleanscan scan ./raw-exams -o ./clean-exams --preset exam --pdf blank-exam.pdf
+
+# Clean photographed contracts while protecting red official seals & auto-unwarping
+npx cleanscan scan ./contracts -o ./clean-contracts \
+  --preset contract --protect-seal --auto-unwarp --pdf archive.pdf
+
+# Compose cropped mistake screenshots onto a 300DPI 2-column A4 worksheet PDF
+npx cleanscan compose q1.png q2.png q3.png -o mistakes.pdf --dpi 300 --columns 2 --title "MATH REVIEW"
+
+# Self-host the 100% offline Web Studio locally on 127.0.0.1
+npx cleanscan serve --port 4173
+```
+
+### Using Studio Recipes in CLI
+
+Export `cleanscan-recipe.json` from the Web Studio inspector and replay the exact same deterministic pixel pipeline across hundreds of files:
+
+```bash
+npx cleanscan scan ./folder -o ./out --config ./cleanscan-recipe.json --pdf batch.pdf --json
+```
+
+---
+
+## Development & Verification
+
+```bash
+git clone https://github.com/xixihhhh/cleanscan.git
+cd cleanscan
+npm install
+
+npm run dev        # Local Vite dev studio
+npm run typecheck  # Strict TypeScript (Web + CLI)
+npm test           # 47 deterministic pixel-level CV & CLI tests
+npm run build      # Build dist/ CLI + docs/ offline Web Studio
+```
+
+## Privacy Guarantee
+
+CleanScan makes **zero external network requests**. There are no remote font CDNs, no telemetry endpoints, no cloud OCR APIs, and no tracking scripts. Every scan happens strictly in local RAM.
+
+## License
+
+MIT © [xixihhhh](https://github.com/xixihhhh)

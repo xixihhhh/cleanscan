@@ -1,0 +1,399 @@
+export type Locale = 'zh' | 'en';
+
+export interface Translations {
+  brandName: string;
+  brandSub: string;
+  offlineBadge: string;
+  offlineTooltip: string;
+  modeCompare: string;
+  modePerspective: string;
+  modeComposer: string;
+  exportPdf: string;
+  shortcutsTitle: string;
+  shortcutsBtn: string;
+  themeToggle: string;
+  langToggle: string;
+  // Filmstrip
+  pagesHeading: string;
+  dropOrUpload: string;
+  dropHint: string;
+  pasteHint: string;
+  demosHeading: string;
+  demoExam: string;
+  demoContract: string;
+  demoNotes: string;
+  batchApplyAll: string;
+  batchAppliedToast: string;
+  moveUp: string;
+  moveDown: string;
+  rotate90: string;
+  duplicatePage: string;
+  deletePage: string;
+  // Compare stage
+  labelOriginal: string;
+  labelCleaned: string;
+  viewSplit: string;
+  viewSideBySide: string;
+  viewCleaned: string;
+  viewOriginal: string;
+  resetSplit: string;
+  zoomFit: string;
+  brushLabel: string;
+  brushNone: string;
+  brushSealKeep: string;
+  brushErase: string;
+  brushRestore: string;
+  brushSize: string;
+  brushUndo: string;
+  brushClear: string;
+  brushHelpSeal: string;
+  brushHelpErase: string;
+  brushHelpRestore: string;
+  // Telemetry
+  metricSeals: string;
+  metricErased: string;
+  metricUniformity: string;
+  metricLocalRam: string;
+  // Perspective stage
+  perspHint: string;
+  perspAutoDetect: string;
+  perspReset: string;
+  perspApply: string;
+  perspRevert: string;
+  perspAspect: string;
+  aspectAuto: string;
+  aspectA4P: string;
+  aspectA4L: string;
+  aspectLetter: string;
+  perspAppliedToast: string;
+  perspRevertedToast: string;
+  perspDetectedToast: string;
+  // Composer stage
+  composerTitle: string;
+  composerHint: string;
+  composerCropsCount: string;
+  composerAutoSampleCrops: string;
+  composerClearCrops: string;
+  composerSheetTitle: string;
+  composerColumns: string;
+  composerCol1: string;
+  composerCol2: string;
+  composerDpi: string;
+  composerAnswerGap: string;
+  composerShowNumbers: string;
+  composerExportPdf: string;
+  composerExportPng: string;
+  composerEmptyPreview: string;
+  composerPageOf: string;
+  // Inspector
+  presetsHeading: string;
+  presetExam: string;
+  presetContract: string;
+  presetNotes: string;
+  presetBw: string;
+  saveCustomPreset: string;
+  customPresetSaved: string;
+  customPresetName: string;
+  inkHeading: string;
+  eraseBlue: string;
+  blueSens: string;
+  eraseRed: string;
+  redSens: string;
+  erasePencil: string;
+  pencilCutoff: string;
+  inkThreshold: string;
+  sealHeading: string;
+  protectRedSeal: string;
+  sealBoost: string;
+  sealDetectedBadge: string;
+  sealNoneBadge: string;
+  paperHeading: string;
+  removeShadow: string;
+  shadowStrength: string;
+  paperWhiten: string;
+  crispness: string;
+  monochrome: string;
+  exportHeading: string;
+  exportCurrentPng: string;
+  exportCurrentJpg: string;
+  exportAllPdf: string;
+  exportRecipe: string;
+  importRecipe: string;
+  recipeImportedToast: string;
+  recipeInvalidToast: string;
+  exportedToast: string;
+  noPagesTitle: string;
+  noPagesDesc: string;
+  // Shortcuts modal
+  shortcutHoldSpace: string;
+  shortcutModes: string;
+  shortcutBrushSize: string;
+  shortcutUndo: string;
+  shortcutPages: string;
+  shortcutExport: string;
+  shortcutTheme: string;
+  shortcutLang: string;
+  shortcutModal: string;
+  closeLabel: string;
+}
+
+export const DICTIONARY: Record<Locale, Translations> = {
+  zh: {
+    brandName: 'CleanScan',
+    brandSub: '净扫台',
+    offlineBadge: '100% 本地离线',
+    offlineTooltip: '所有像素算法在浏览器本地内存运行，零云端上传、零水印',
+    modeCompare: '去手写对照',
+    modePerspective: '四点透视校正',
+    modeComposer: '错题拼版 A4',
+    exportPdf: '导出 A4 PDF',
+    shortcutsTitle: '键盘快捷键',
+    shortcutsBtn: '快捷键',
+    themeToggle: '切换深浅主题',
+    langToggle: 'EN',
+    pagesHeading: '文档队列',
+    dropOrUpload: '拖入图片或点击添加',
+    dropHint: '支持 PNG / JPG / WebP 多页批量导入',
+    pasteHint: '也支持 Ctrl/Cmd + V 直接粘贴截图',
+    demosHeading: '内置仿真样张',
+    demoExam: '高三数学周测卷',
+    demoContract: '红章商务合同',
+    demoNotes: '物理力学笔记',
+    batchApplyAll: '同步当前参数至全部页',
+    batchAppliedToast: '已将当前扫描参数同步至全部页面',
+    moveUp: '上移',
+    moveDown: '下移',
+    rotate90: '顺时针旋转 90°',
+    duplicatePage: '复制此页',
+    deletePage: '删除此页',
+    labelOriginal: '原始拍摄',
+    labelCleaned: '净扫输出',
+    viewSplit: '拉帘对照',
+    viewSideBySide: '左右并排',
+    viewCleaned: '仅看结果',
+    viewOriginal: '仅看原图',
+    resetSplit: '居中拉帘',
+    zoomFit: '适应画面',
+    brushLabel: '局部修图笔刷',
+    brushNone: '拉帘指针',
+    brushSealKeep: '红章保留笔',
+    brushErase: '手动橡皮笔',
+    brushRestore: '笔迹还原笔',
+    brushSize: '笔刷半径',
+    brushUndo: '撤销笔迹',
+    brushClear: '清空笔刷',
+    brushHelpSeal: '在红章区域涂抹，强制锁定原始朱红印文不被擦除',
+    brushHelpErase: '在残留铅笔灰或污渍处涂抹，直接还原为纯白纸面',
+    brushHelpRestore: '在误擦的图表或细线处涂抹，恢复原始墨迹',
+    metricSeals: '保护红章',
+    metricErased: '清除手写',
+    metricUniformity: '光照均匀度',
+    metricLocalRam: '纯本地内存',
+    perspHint: '拖动四个朱红角点贴合纸张四角，点击「应用透视校正」输出方正平面',
+    perspAutoDetect: '自动识别纸边',
+    perspReset: '重置四角',
+    perspApply: '应用透视校正',
+    perspRevert: '还原未校正原图',
+    perspAspect: '目标比例',
+    aspectAuto: '自适应',
+    aspectA4P: 'A4 竖版',
+    aspectA4L: 'A4 横版',
+    aspectLetter: '美标 Letter',
+    perspAppliedToast: '已完成 3×3 单应性透视展平',
+    perspRevertedToast: '已恢复原始未校正图像',
+    perspDetectedToast: '已自动定位文档四边角点',
+    composerTitle: '错题框选与 300DPI A4 自动拼版',
+    composerHint: '在左侧净扫试卷上拖拽框选错题区域，右侧实时排入可打印 A4 错题卷',
+    composerCropsCount: '已选错题',
+    composerAutoSampleCrops: '一键示例框选',
+    composerClearCrops: '清空框选',
+    composerSheetTitle: '错题卷页眉（ASCII）',
+    composerColumns: '分栏排布',
+    composerCol1: '单栏通宽',
+    composerCol2: '双栏紧凑',
+    composerDpi: '导出精度',
+    composerAnswerGap: '留白答题区',
+    composerShowNumbers: '显示题号角标',
+    composerExportPdf: '导出错题 A4 PDF',
+    composerExportPng: '导出当前 A4 PNG',
+    composerEmptyPreview: '在左侧试卷上拖出矩形框，即可自动排版至 A4 错题页',
+    composerPageOf: '第 {cur} / {total} 页',
+    presetsHeading: '场景预设',
+    presetExam: '试卷还原空白',
+    presetContract: '合同保红章',
+    presetNotes: '笔记去阴影',
+    presetBw: '档案黑白',
+    saveCustomPreset: '存为自定义预设',
+    customPresetSaved: '已保存到本地浏览器',
+    customPresetName: '我的预设',
+    inkHeading: '手写笔迹分离',
+    eraseBlue: '擦除蓝色水笔 / 圆珠笔',
+    blueSens: '蓝色灵敏度',
+    eraseRed: '擦除红色批改 / 勾叉分数',
+    redSens: '红色灵敏度',
+    erasePencil: '擦除浅灰铅笔草稿',
+    pencilCutoff: '铅笔灰度上限',
+    inkThreshold: '印刷黑字保护阈值',
+    sealHeading: '公章与印鉴通道',
+    protectRedSeal: '红章自动保护',
+    sealBoost: '朱红印泥鲜度',
+    sealDetectedBadge: '已自动锁定 {n} 枚红章',
+    sealNoneBadge: '当前页未检出圆形红章',
+    paperHeading: '纸张与光照均衡',
+    removeShadow: '消除手机阴影与泛黄',
+    shadowStrength: '去阴影强度',
+    paperWhiten: '纸底增白',
+    crispness: '印刷字迹锐化',
+    monochrome: '黑白打印输出（保留红章）',
+    exportHeading: '本地导出',
+    exportCurrentPng: '当前页无损 PNG',
+    exportCurrentJpg: '当前页高清 JPG',
+    exportAllPdf: '全部页 A4 PDF',
+    exportRecipe: '导出配方 JSON',
+    importRecipe: '导入配方',
+    recipeImportedToast: '已载入扫描参数配方',
+    recipeInvalidToast: '配方 JSON 格式无效',
+    exportedToast: '已本地导出：{name}',
+    noPagesTitle: '拖入试卷、合同或文档照片',
+    noPagesDesc: '所有图像仅在本地浏览器内存中处理，点击左侧「内置仿真样张」可立即体验。',
+    shortcutHoldSpace: '按住对比未处理原图',
+    shortcutModes: '切换 去手写 / 透视校正 / 错题拼版',
+    shortcutBrushSize: '增大 / 减小修图笔刷半径',
+    shortcutUndo: '撤销上一笔手动修图',
+    shortcutPages: '切换上一页 / 下一页',
+    shortcutExport: '一键导出全部页 A4 PDF',
+    shortcutTheme: '切换暖白纸面 / 纯黑暗房',
+    shortcutLang: '切换 简体中文 / English',
+    shortcutModal: '打开或关闭快捷键面板',
+    closeLabel: '关闭'
+  },
+  en: {
+    brandName: 'CleanScan',
+    brandSub: 'Archival Studio',
+    offlineBadge: '100% Offline Local',
+    offlineTooltip: 'All pixel-level CV algorithms execute strictly inside local browser RAM — zero network uploads, zero watermarks.',
+    modeCompare: 'Handwriting & Split',
+    modePerspective: '4-Corner Unwarp',
+    modeComposer: 'Mistake A4 Composer',
+    exportPdf: 'Export A4 PDF',
+    shortcutsTitle: 'Keyboard Shortcuts',
+    shortcutsBtn: 'Keys',
+    themeToggle: 'Toggle Light / Obsidian Theme',
+    langToggle: '中文',
+    pagesHeading: 'Document Queue',
+    dropOrUpload: 'Drop or add images',
+    dropHint: 'Batch PNG / JPG / WebP supported',
+    pasteHint: 'Or press Ctrl/Cmd + V to paste',
+    demosHeading: 'Procedural Samples',
+    demoExam: 'Math Exam Sheet',
+    demoContract: 'Stamped Contract',
+    demoNotes: 'Physics Notes',
+    batchApplyAll: 'Sync Settings to All Pages',
+    batchAppliedToast: 'Applied current scan parameters to all pages',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    rotate90: 'Rotate 90° CW',
+    duplicatePage: 'Duplicate page',
+    deletePage: 'Remove page',
+    labelOriginal: 'ORIGINAL',
+    labelCleaned: 'CLEANED',
+    viewSplit: 'Curtain',
+    viewSideBySide: 'Side by Side',
+    viewCleaned: 'Cleaned',
+    viewOriginal: 'Original',
+    resetSplit: 'Center Split',
+    zoomFit: 'Fit',
+    brushLabel: 'Retouch Brushes',
+    brushNone: 'Curtain Pointer',
+    brushSealKeep: 'Seal-Keep Brush',
+    brushErase: 'Manual Eraser',
+    brushRestore: 'Restore Ink',
+    brushSize: 'Radius',
+    brushUndo: 'Undo',
+    brushClear: 'Clear',
+    brushHelpSeal: 'Paint over any seal or stamp to lock its crimson ink against red erasure.',
+    brushHelpErase: 'Paint over stubborn smudges or pencil marks to turn them pure paper white.',
+    brushHelpRestore: 'Paint over delicate diagrams or lines to restore original ink.',
+    metricSeals: 'Seals Protected',
+    metricErased: 'Ink Erased',
+    metricUniformity: 'Lighting Evenness',
+    metricLocalRam: 'Local RAM Only',
+    perspHint: 'Drag the four vermilion handles to the document corners, then apply homography unwarp.',
+    perspAutoDetect: 'Auto-Detect Quad',
+    perspReset: 'Reset Corners',
+    perspApply: 'Apply Unwarp',
+    perspRevert: 'Revert Raw Photo',
+    perspAspect: 'Target Aspect',
+    aspectAuto: 'Auto',
+    aspectA4P: 'A4 Portrait',
+    aspectA4L: 'A4 Landscape',
+    aspectLetter: 'US Letter',
+    perspAppliedToast: 'Applied 3×3 homography perspective unwarp',
+    perspRevertedToast: 'Restored original raw capture',
+    perspDetectedToast: 'Detected document quad corners',
+    composerTitle: 'Mistake Region Cropper & 300DPI A4 Composer',
+    composerHint: 'Drag boxes around wrong problems on the cleaned page to compose printable numbered A4 sheets.',
+    composerCropsCount: 'Selected Crops',
+    composerAutoSampleCrops: 'Auto-Select 3 Questions',
+    composerClearCrops: 'Clear Boxes',
+    composerSheetTitle: 'Worksheet Header (ASCII)',
+    composerColumns: 'Columns',
+    composerCol1: '1 Column',
+    composerCol2: '2 Columns',
+    composerDpi: 'Export DPI',
+    composerAnswerGap: 'Answer Space',
+    composerShowNumbers: 'Item Numbers',
+    composerExportPdf: 'Export Worksheet PDF',
+    composerExportPng: 'Export Sheet PNG',
+    composerEmptyPreview: 'Draw one or more crop rectangles on the left page to compose printable A4 sheets.',
+    composerPageOf: 'Page {cur} / {total}',
+    presetsHeading: 'Archival Presets',
+    presetExam: 'Blank Exam',
+    presetContract: 'Contract + Seal',
+    presetNotes: 'Notes Shadow Fix',
+    presetBw: 'Archival B&W',
+    saveCustomPreset: 'Save Custom Preset',
+    customPresetSaved: 'Saved to localStorage',
+    customPresetName: 'My Preset',
+    inkHeading: 'Handwriting Channels',
+    eraseBlue: 'Erase Blue Pen Ink',
+    blueSens: 'Blue Sensitivity',
+    eraseRed: 'Erase Red Pen / Grading',
+    redSens: 'Red Sensitivity',
+    erasePencil: 'Erase Pencil / Light Gray',
+    pencilCutoff: 'Pencil Gray Cutoff',
+    inkThreshold: 'Black Print Ink Threshold',
+    sealHeading: 'Official Seal Protection',
+    protectRedSeal: 'Protect Red Official Seal',
+    sealBoost: 'Vermilion Vibrancy',
+    sealDetectedBadge: '{n} official seal protected',
+    sealNoneBadge: 'No circular red seal detected',
+    paperHeading: 'Paper & Illumination',
+    removeShadow: 'Remove Shadows & Cast',
+    shadowStrength: 'Shadow Removal',
+    paperWhiten: 'Paper Whitening',
+    crispness: 'Print Crispness',
+    monochrome: 'Monochrome Output (Keep Seals)',
+    exportHeading: 'Local Export',
+    exportCurrentPng: 'Page Lossless PNG',
+    exportCurrentJpg: 'Page Print JPG',
+    exportAllPdf: 'All Pages A4 PDF',
+    exportRecipe: 'Export JSON Recipe',
+    importRecipe: 'Import Recipe',
+    recipeImportedToast: 'Loaded scan recipe parameters',
+    recipeInvalidToast: 'Invalid scan recipe JSON file',
+    exportedToast: 'Saved locally: {name}',
+    noPagesTitle: 'Drop exam sheets, contracts, or scans',
+    noPagesDesc: 'Everything processes locally in browser memory. Click a procedural sample on the left to start immediately.',
+    shortcutHoldSpace: 'Hold to inspect raw original',
+    shortcutModes: 'Switch Split / Perspective / A4 Composer',
+    shortcutBrushSize: 'Decrease / increase retouch brush size',
+    shortcutUndo: 'Undo last manual brush stroke',
+    shortcutPages: 'Previous / next page in filmstrip',
+    shortcutExport: 'Export all pages as A4 PDF',
+    shortcutTheme: 'Toggle Warm Alabaster / Pure Obsidian',
+    shortcutLang: 'Toggle 简体中文 / English',
+    shortcutModal: 'Open or close shortcuts reference',
+    closeLabel: 'Close'
+  }
+};

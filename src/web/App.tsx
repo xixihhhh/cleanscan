@@ -1,0 +1,1028 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FileDown,
+  Grid2x2,
+  Keyboard,
+  Moon,
+  ScanLine,
+  SlidersHorizontal,
+  Sun
+} from 'lucide-react';
+import {
+  AspectPreset,
+  BrushStroke,
+  CropBox,
+  DEFAULT_SCAN_OPTIONS,
+  PRESET_OPTIONS,
+  PdfPageInput,
+  ProcessingStats,
+  QuadPoints,
+  RGBAImage,
+  ScanOptions,
+  ScanPresetId,
+  buildMultiPagePdf,
+  composeA4Worksheets,
+  cropImage,
+  detectDocumentQuad,
+  generateRealisticDemo,
+  rotateImage90,
+  runScanPipeline
+} from '../engine/index.js';
+import { ComposeA4Options } from '../engine/composer.js';
+import { DemoDocumentKind } from '../engine/samples.js';
+import {
+  fileToRgbaImage,
+  rgbaToEncodedBytes,
+  rgbaToThumbnailUrl,
+  triggerDownload
+} from './canvasUtils.js';
+import { DICTIONARY, Locale } from './i18n.js';
+import { BrandMark } from './components/BrandMark.js';
+import { Filmstrip } from './components/Filmstrip.js';
+import {
+  ActiveBrushMode,
+  CompareViewMode,
+  CurtainViewer
+} from './components/CurtainViewer.js';
+import { PerspectiveOverlay } from './components/PerspectiveOverlay.js';
+import { CropComposerStage } from './components/CropComposerStage.js';
+import {
+  CustomPresetItem,
+  InspectorPanel
+} from './components/InspectorPanel.js';
+import { ShortcutsModal } from './components/ShortcutsModal.js';
+
+type StudioMode = 'compare' | 'perspective' | 'composer';
+type ThemeMode = 'light' | 'dark';
+
+interface DocumentPage {
+  id: string;
+  name: string;
+  demoKind?: DemoDocumentKind;
+  rawImage: RGBAImage;
+  draftQuad: QuadPoints;
+  appliedQuad?: QuadPoints;
+  aspectPreset: AspectPreset;
+  options: ScanOptions;
+  activePreset: ScanPresetId | string | null;
+  brushStrokes: BrushStroke[];
+  // Cached computed pipeline outputs
+  unwarpedOriginal: RGBAImage;
+  cleanedImage: RGBAImage;
+  stats: ProcessingStats;
+  thumbUrl: string;
+}
+
+const STORAGE_KEY = 'cleanscan_studio_prefs_v1';
+
+interface PersistedPrefs {
+  locale?: Locale;
+  theme?: ThemeMode;
+  customPresets?: CustomPresetItem[];
+  composerOpts?: Partial<ComposeA4Options>;
+}
+
+function loadPersistedPrefs(): PersistedPrefs {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as PersistedPrefs;
+  } catch {
+    return {};
+  }
+}
+
+function savePersistedPrefs(prefs: PersistedPrefs): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota or private-mode restrictions cleanly
+  }
+}
+
+function fullImageQuad(w: number, h: number): QuadPoints {
+  return [
+    { x: 0, y: 0 },
+    { x: w - 1, y: 0 },
+    { x: w - 1, y: h - 1 },
+    { x: 0, y: h - 1 }
+  ];
+}
+
+function buildProcessedPage(
+  id: string,
+  name: string,
+  rawImage: RGBAImage,
+  options: ScanOptions,
+  activePreset: ScanPresetId | string | null,
+  draftQuad?: QuadPoints,
+  appliedQuad?: QuadPoints,
+  aspectPreset: AspectPreset = 'auto',
+  brushStrokes: BrushStroke[] = [],
+  demoKind?: DemoDocumentKind
+): DocumentPage {
+  const quad = draftQuad ?? fullImageQuad(rawImage.width, rawImage.height);
+  const res = runScanPipeline(rawImage, {
+    ...options,
+    quad: appliedQuad,
+    aspectPreset,
+    brushStrokes
+  });
+  return {
+    id,
+    name,
+    demoKind,
+    rawImage,
+    draftQuad: quad,
+    appliedQuad,
+    aspectPreset,
+    options,
+    activePreset,
+    brushStrokes,
+    unwarpedOriginal: res.unwarpedOriginal,
+    cleanedImage: res.image,
+    stats: res.stats,
+    thumbUrl: rgbaToThumbnailUrl(res.image, 200)
+  };
+}
+
+export const App: React.FC = () => {
+  const initialPrefs = useMemo(() => {
+    const prefs = loadPersistedPrefs();
+    // Allow URL query override for headless screenshots & deep-linking (?theme=dark&lang=en&mode=composer&page=1)
+    const params = new URLSearchParams(window.location.search);
+    const qTheme = params.get('theme');
+    const qLang = params.get('lang');
+    return {
+      ...prefs,
+      theme: (qTheme === 'dark' || qTheme === 'light'
+        ? qTheme
+        : prefs.theme ?? 'light') as ThemeMode,
+      locale: (qLang === 'en' || qLang === 'zh'
+        ? qLang
+        : prefs.locale ?? 'zh') as Locale
+    };
+  }, []);
+
+  const [locale, setLocale] = useState<Locale>(initialPrefs.locale);
+  const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme);
+  const [mode, setMode] = useState<StudioMode>(() => {
+    const m = new URLSearchParams(window.location.search).get('mode');
+    if (m === 'perspective' || m === 'composer' || m === 'compare') return m;
+    return 'compare';
+  });
+
+  const [pages, setPages] = useState<DocumentPage[]>([]);
+  const [activePageId, setActivePageId] = useState<string | null>(null);
+  const [splitPos, setSplitPos] = useState<number>(0.53);
+  const [viewMode, setViewMode] = useState<CompareViewMode>('split');
+  const [brushMode, setBrushMode] = useState<ActiveBrushMode>('none');
+  const [brushRadius, setBrushRadius] = useState<number>(0.028);
+  const [holdingSpace, setHoldingSpace] = useState<boolean>(false);
+  const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+  const [customPresets, setCustomPresets] = useState<CustomPresetItem[]>(
+    initialPrefs.customPresets ?? []
+  );
+  const [crops, setCrops] = useState<CropBox[]>([]);
+  const [composerOpts, setComposerOpts] = useState<Required<ComposeA4Options>>({
+    dpi: initialPrefs.composerOpts?.dpi ?? 300,
+    columns: initialPrefs.composerOpts?.columns ?? 1,
+    marginMm: initialPrefs.composerOpts?.marginMm ?? 14,
+    answerSpaceMm: initialPrefs.composerOpts?.answerSpaceMm ?? 16,
+    showNumbers: initialPrefs.composerOpts?.showNumbers ?? true,
+    headerTitle: initialPrefs.composerOpts?.headerTitle ?? 'CLEANSCAN MISTAKE WORKSHEET'
+  });
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const t = DICTIONARY[locale];
+
+  const notify = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 2600);
+  }, []);
+
+  // Sync theme attribute & persist user preferences to localStorage
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+    savePersistedPrefs({ locale, theme, customPresets, composerOpts });
+  }, [locale, theme, customPresets, composerOpts]);
+
+  // Boot with 2 preloaded high-res realistic procedural demos (Math Exam + Stamped Contract)
+  useEffect(() => {
+    const exam = generateRealisticDemo('math-exam', 1080, 1528);
+    const contract = generateRealisticDemo('stamped-contract', 1080, 1528);
+
+    const examPage = buildProcessedPage(
+      'demo-exam-1',
+      initialPrefs.locale === 'zh' ? exam.nameZh : exam.nameEn,
+      exam.image,
+      { ...DEFAULT_SCAN_OPTIONS, ...PRESET_OPTIONS.exam },
+      'exam',
+      undefined,
+      undefined,
+      'auto',
+      [],
+      'math-exam'
+    );
+
+    const contractPage = buildProcessedPage(
+      'demo-contract-2',
+      initialPrefs.locale === 'zh' ? contract.nameZh : contract.nameEn,
+      contract.image,
+      { ...DEFAULT_SCAN_OPTIONS, ...PRESET_OPTIONS.contract },
+      'contract',
+      contract.recommendedQuad,
+      contract.recommendedQuad,
+      'a4-portrait',
+      [],
+      'stamped-contract'
+    );
+
+    setPages([examPage, contractPage]);
+    const requestedPage = new URLSearchParams(window.location.search).get('page');
+    setActivePageId(requestedPage === '2' ? contractPage.id : examPage.id);
+
+    // Pre-seed 2 clean mistake crops when opening directly in composer mode via query param
+    if (new URLSearchParams(window.location.search).get('mode') === 'composer') {
+      setCrops([
+        { id: 'init-c1', pageId: examPage.id, x: 0.055, y: 0.178, width: 0.89, height: 0.21 },
+        { id: 'init-c2', pageId: examPage.id, x: 0.055, y: 0.408, width: 0.89, height: 0.23 }
+      ]);
+    }
+  }, [initialPrefs.locale]);
+
+  const activePage = useMemo(
+    () => pages.find((p) => p.id === activePageId) ?? pages[0] ?? null,
+    [pages, activePageId]
+  );
+
+  // Re-run CV pipeline cleanly for a specific page
+  const reprocessPage = useCallback(
+    (
+      pageId: string,
+      updater: (p: DocumentPage) => {
+        rawImage?: RGBAImage;
+        options?: ScanOptions;
+        activePreset?: ScanPresetId | string | null;
+        draftQuad?: QuadPoints;
+        appliedQuad?: QuadPoints | undefined;
+        hasExplicitAppliedQuad?: boolean;
+        aspectPreset?: AspectPreset;
+        brushStrokes?: BrushStroke[];
+      }
+    ) => {
+      setPages((prev) =>
+        prev.map((p) => {
+          if (p.id !== pageId) return p;
+          const next = updater(p);
+          const rawImage = next.rawImage ?? p.rawImage;
+          const options = next.options ?? p.options;
+          const activePreset =
+            next.activePreset !== undefined ? next.activePreset : p.activePreset;
+          const draftQuad = next.draftQuad ?? p.draftQuad;
+          const appliedQuad = next.hasExplicitAppliedQuad
+            ? next.appliedQuad
+            : p.appliedQuad;
+          const aspectPreset = next.aspectPreset ?? p.aspectPreset;
+          const brushStrokes = next.brushStrokes ?? p.brushStrokes;
+
+          const res = runScanPipeline(rawImage, {
+            ...options,
+            quad: appliedQuad,
+            aspectPreset,
+            brushStrokes
+          });
+          return {
+            ...p,
+            rawImage,
+            options,
+            activePreset,
+            draftQuad,
+            appliedQuad,
+            aspectPreset,
+            brushStrokes,
+            unwarpedOriginal: res.unwarpedOriginal,
+            cleanedImage: res.image,
+            stats: res.stats,
+            thumbUrl: rgbaToThumbnailUrl(res.image, 200)
+          };
+        })
+      );
+    },
+    []
+  );
+
+  const handleUploadFiles = useCallback(
+    async (files: FileList | File[]) => {
+      const list = Array.from(files).filter((f) =>
+        f.type.startsWith('image/')
+      );
+      if (list.length === 0) return;
+
+      const added: DocumentPage[] = [];
+      for (const file of list) {
+        try {
+          const rgba = await fileToRgbaImage(file);
+          const detected = detectDocumentQuad(rgba);
+          const id = `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          added.push(
+            buildProcessedPage(
+              id,
+              file.name.replace(/\.[^.]+$/, ''),
+              rgba,
+              { ...DEFAULT_SCAN_OPTIONS },
+              'contract',
+              detected,
+              undefined,
+              'auto'
+            )
+          );
+        } catch {
+          // Skip undecodable files gracefully
+        }
+      }
+
+      if (added.length > 0) {
+        setPages((prev) => [...prev, ...added]);
+        setActivePageId(added[0].id);
+        notify(`+${added.length} ${locale === 'zh' ? '页已载入本地内存' : 'page(s) loaded locally'}`);
+      }
+    },
+    [locale, notify]
+  );
+
+  // Global clipboard image paste support (Ctrl/Cmd + V)
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      const imgs: File[] = [];
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) imgs.push(file);
+        }
+      }
+      if (imgs.length > 0) {
+        e.preventDefault();
+        void handleUploadFiles(imgs);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [handleUploadFiles]);
+
+  const handleLoadDemo = useCallback(
+    (kind: DemoDocumentKind) => {
+      const demo = generateRealisticDemo(kind, 1080, 1528);
+      const presetId: ScanPresetId =
+        kind === 'math-exam'
+          ? 'exam'
+          : kind === 'stamped-contract'
+            ? 'contract'
+            : 'notes';
+      const id = `demo-${kind}-${Date.now()}`;
+      const page = buildProcessedPage(
+        id,
+        locale === 'zh' ? demo.nameZh : demo.nameEn,
+        demo.image,
+        { ...DEFAULT_SCAN_OPTIONS, ...PRESET_OPTIONS[presetId] },
+        presetId,
+        demo.recommendedQuad,
+        demo.recommendedQuad,
+        kind === 'stamped-contract' ? 'a4-portrait' : 'auto',
+        [],
+        kind
+      );
+      setPages((prev) => [...prev, page]);
+      setActivePageId(page.id);
+      setMode('compare');
+    },
+    [locale]
+  );
+
+  const handleExportCurrentImage = useCallback(
+    async (format: 'png' | 'jpeg') => {
+      if (!activePage) return;
+      const mime = format === 'png' ? 'image/png' : 'image/jpeg';
+      const ext = format === 'png' ? 'png' : 'jpg';
+      const bytes = await rgbaToEncodedBytes(activePage.cleanedImage, mime, 0.93);
+      const fname = `${activePage.name.replace(/[^\w\u4e00-\u9fa5-]+/g, '_')}-cleanscan.${ext}`;
+      triggerDownload(bytes, fname, mime);
+      notify(t.exportedToast.replace('{name}', fname));
+    },
+    [activePage, notify, t.exportedToast]
+  );
+
+  const handleExportAllPdf = useCallback(async () => {
+    if (pages.length === 0) return;
+    const pdfInputs: PdfPageInput[] = [];
+    for (const p of pages) {
+      const jpegBytes = await rgbaToEncodedBytes(p.cleanedImage, 'image/jpeg', 0.92);
+      pdfInputs.push({
+        kind: 'jpeg',
+        width: p.cleanedImage.width,
+        height: p.cleanedImage.height,
+        jpegBytes
+      });
+    }
+    const pdfBytes = buildMultiPagePdf(pdfInputs, {
+      title: 'CleanScan Archival Export'
+    });
+    const fname = `cleanscan-archive-${pages.length}p.pdf`;
+    triggerDownload(pdfBytes, fname, 'application/pdf');
+    notify(t.exportedToast.replace('{name}', fname));
+  }, [pages, notify, t.exportedToast]);
+
+  const handleExportWorksheetPdf = useCallback(async () => {
+    const map: Record<string, RGBAImage> = {};
+    for (const p of pages) map[p.id] = p.cleanedImage;
+    const problems = crops
+      .map((c) => {
+        const img = map[c.pageId];
+        if (!img) return null;
+        return {
+          id: c.id,
+          label: c.label,
+          image: cropImage(img, {
+            x: c.x * img.width,
+            y: c.y * img.height,
+            width: c.width * img.width,
+            height: c.height * img.height
+          })
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    if (problems.length === 0) return;
+    const sheets = composeA4Worksheets(problems, composerOpts);
+    const pdfInputs: PdfPageInput[] = [];
+    for (const s of sheets) {
+      const jpegBytes = await rgbaToEncodedBytes(s.image, 'image/jpeg', 0.92);
+      pdfInputs.push({
+        kind: 'jpeg',
+        width: s.image.width,
+        height: s.image.height,
+        jpegBytes
+      });
+    }
+    const pdfBytes = buildMultiPagePdf(pdfInputs, {
+      title: composerOpts.headerTitle || 'CleanScan Mistake Worksheet'
+    });
+    const fname = `cleanscan-worksheet-${sheets.length}p-${composerOpts.dpi}dpi.pdf`;
+    triggerDownload(pdfBytes, fname, 'application/pdf');
+    notify(t.exportedToast.replace('{name}', fname));
+  }, [pages, crops, composerOpts, notify, t.exportedToast]);
+
+  const handleExportWorksheetPng = useCallback(
+    async (sheetIdx: number) => {
+      const map: Record<string, RGBAImage> = {};
+      for (const p of pages) map[p.id] = p.cleanedImage;
+      const problems = crops
+        .map((c) => {
+          const img = map[c.pageId];
+          if (!img) return null;
+          return {
+            id: c.id,
+            image: cropImage(img, {
+              x: c.x * img.width,
+              y: c.y * img.height,
+              width: c.width * img.width,
+              height: c.height * img.height
+            })
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      const sheets = composeA4Worksheets(problems, composerOpts);
+      const target = sheets[sheetIdx];
+      if (!target) return;
+      const pngBytes = await rgbaToEncodedBytes(target.image, 'image/png');
+      const fname = `cleanscan-worksheet-p${sheetIdx + 1}-${composerOpts.dpi}dpi.png`;
+      triggerDownload(pngBytes, fname, 'image/png');
+      notify(t.exportedToast.replace('{name}', fname));
+    },
+    [pages, crops, composerOpts, notify, t.exportedToast]
+  );
+
+  // Comprehensive Keyboard Shortcuts
+  useEffect(() => {
+    const isTypingTarget = (el: EventTarget | null) =>
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLTextAreaElement ||
+      el instanceof HTMLSelectElement;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+
+      if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
+        e.preventDefault();
+        setShowShortcuts((v) => !v);
+        return;
+      }
+      if (e.key === 'Escape' && showShortcuts) {
+        setShowShortcuts(false);
+        return;
+      }
+      if (e.code === 'Space' && mode === 'compare') {
+        e.preventDefault();
+        setHoldingSpace(true);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && activePage) {
+        if (activePage.brushStrokes.length > 0) {
+          e.preventDefault();
+          reprocessPage(activePage.id, (p) => ({
+            brushStrokes: p.brushStrokes.slice(0, -1)
+          }));
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        void handleExportAllPdf();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === '1') setMode('compare');
+      else if (e.key === '2') setMode('perspective');
+      else if (e.key === '3') setMode('composer');
+      else if (e.key === '[') setBrushRadius((r) => Math.max(0.01, Number((r - 0.005).toFixed(3))));
+      else if (e.key === ']') setBrushRadius((r) => Math.min(0.07, Number((r + 0.005).toFixed(3))));
+      else if (e.key.toLowerCase() === 't') setTheme((th) => (th === 'light' ? 'dark' : 'light'));
+      else if (e.key.toLowerCase() === 'l') setLocale((lc) => (lc === 'zh' ? 'en' : 'zh'));
+      else if (e.key === 'ArrowUp' && activePage && pages.length > 1) {
+        e.preventDefault();
+        const idx = pages.findIndex((p) => p.id === activePage.id);
+        if (idx > 0) setActivePageId(pages[idx - 1].id);
+      } else if (e.key === 'ArrowDown' && activePage && pages.length > 1) {
+        e.preventDefault();
+        const idx = pages.findIndex((p) => p.id === activePage.id);
+        if (idx < pages.length - 1) setActivePageId(pages[idx + 1].id);
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') setHoldingSpace(false);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [activePage, pages, mode, showShortcuts, reprocessPage, handleExportAllPdf]);
+
+  const cleanedPagesMap = useMemo(() => {
+    const m: Record<string, RGBAImage> = {};
+    for (const p of pages) m[p.id] = p.cleanedImage;
+    return m;
+  }, [pages]);
+
+  const totalErasedPct = useMemo(() => {
+    if (!activePage) return '0.0%';
+    const total = activePage.stats.width * activePage.stats.height;
+    const erased =
+      activePage.stats.erasedBluePixels +
+      activePage.stats.erasedRedPixels +
+      activePage.stats.erasedPencilPixels;
+    return `${((erased / Math.max(1, total)) * 100).toFixed(2)}%`;
+  }, [activePage]);
+
+  return (
+    <div className="studio-shell">
+      {/* Top Swiss Archival Bar */}
+      <header className="top-bar">
+        <div className="brand-group">
+          <BrandMark size={26} />
+          <div className="brand-title-wrap">
+            <span className="brand-name">{t.brandName}</span>
+            <span className="brand-sub">{t.brandSub}</span>
+          </div>
+        </div>
+
+        <nav className="mode-tabs" aria-label="Studio workflows">
+          <button
+            type="button"
+            className={`mode-tab ${mode === 'compare' ? 'active' : ''}`}
+            onClick={() => setMode('compare')}
+          >
+            {mode === 'compare' && <span className="mode-tab-dot" />}
+            <SlidersHorizontal size={13} />
+            <span>{t.modeCompare}</span>
+          </button>
+          <button
+            type="button"
+            className={`mode-tab ${mode === 'perspective' ? 'active' : ''}`}
+            onClick={() => setMode('perspective')}
+          >
+            {mode === 'perspective' && <span className="mode-tab-dot" />}
+            <ScanLine size={13} />
+            <span>{t.modePerspective}</span>
+          </button>
+          <button
+            type="button"
+            className={`mode-tab ${mode === 'composer' ? 'active' : ''}`}
+            onClick={() => setMode('composer')}
+          >
+            {mode === 'composer' && <span className="mode-tab-dot" />}
+            <Grid2x2 size={13} />
+            <span>{t.modeComposer}</span>
+          </button>
+        </nav>
+
+        <div className="top-actions">
+          <div className="offline-pill" title={t.offlineTooltip}>
+            <span className="offline-dot" />
+            <span>{t.offlineBadge}</span>
+          </div>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
+            title="Switch Language"
+          >
+            {t.langToggle}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setTheme((th) => (th === 'light' ? 'dark' : 'light'))}
+            title={t.themeToggle}
+            aria-label={t.themeToggle}
+          >
+            {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setShowShortcuts(true)}
+            title={t.shortcutsTitle}
+          >
+            <Keyboard size={14} />
+            <span>{t.shortcutsBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            className="primary-cta"
+            disabled={pages.length === 0}
+            onClick={() => void handleExportAllPdf()}
+          >
+            <FileDown size={14} />
+            <span>{t.exportPdf}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main 3-Column Studio Grid */}
+      <main className="workspace-grid">
+        {/* Left Batch Filmstrip */}
+        <Filmstrip
+          t={t}
+          pages={pages.map((p) => ({
+            id: p.id,
+            name: p.name,
+            width: p.cleanedImage.width,
+            height: p.cleanedImage.height,
+            thumbUrl: p.thumbUrl,
+            sealCount: p.stats.sealRegions.length,
+            elapsedMs: p.stats.elapsedMs
+          }))}
+          activePageId={activePage?.id ?? null}
+          onSelectPage={(id) => setActivePageId(id)}
+          onUploadFiles={(files) => void handleUploadFiles(files)}
+          onLoadDemo={handleLoadDemo}
+          onMovePage={(id, dir) => {
+            setPages((prev) => {
+              const idx = prev.findIndex((p) => p.id === id);
+              const nextIdx = idx + dir;
+              if (idx < 0 || nextIdx < 0 || nextIdx >= prev.length) return prev;
+              const copy = [...prev];
+              const [item] = copy.splice(idx, 1);
+              copy.splice(nextIdx, 0, item);
+              return copy;
+            });
+          }}
+          onRotatePage={(id) => {
+            reprocessPage(id, (p) => {
+              const rotated = rotateImage90(p.rawImage, 1);
+              return {
+                rawImage: rotated,
+                draftQuad: fullImageQuad(rotated.width, rotated.height),
+                appliedQuad: undefined,
+                hasExplicitAppliedQuad: true,
+                brushStrokes: []
+              };
+            });
+          }}
+          onDuplicatePage={(id) => {
+            const target = pages.find((p) => p.id === id);
+            if (!target) return;
+            const dupId = `page-dup-${Date.now()}`;
+            const dup = buildProcessedPage(
+              dupId,
+              `${target.name} (2)`,
+              target.rawImage,
+              { ...target.options },
+              target.activePreset,
+              target.draftQuad,
+              target.appliedQuad,
+              target.aspectPreset,
+              [...target.brushStrokes]
+            );
+            setPages((prev) => [...prev, dup]);
+            setActivePageId(dupId);
+          }}
+          onDeletePage={(id) => {
+            setPages((prev) => {
+              const next = prev.filter((p) => p.id !== id);
+              if (activePageId === id) {
+                setActivePageId(next[0]?.id ?? null);
+              }
+              return next;
+            });
+            setCrops((prev) => prev.filter((c) => c.pageId !== id));
+          }}
+          onSyncSettingsAll={() => {
+            if (!activePage) return;
+            const templateOpts = { ...activePage.options };
+            const templatePreset = activePage.activePreset;
+            setPages((prev) =>
+              prev.map((p) => {
+                if (p.id === activePage.id) return p;
+                const res = runScanPipeline(p.rawImage, {
+                  ...templateOpts,
+                  quad: p.appliedQuad,
+                  aspectPreset: p.aspectPreset,
+                  brushStrokes: p.brushStrokes
+                });
+                return {
+                  ...p,
+                  options: { ...templateOpts },
+                  activePreset: templatePreset,
+                  unwarpedOriginal: res.unwarpedOriginal,
+                  cleanedImage: res.image,
+                  stats: res.stats,
+                  thumbUrl: rgbaToThumbnailUrl(res.image, 200)
+                };
+              })
+            );
+            notify(t.batchAppliedToast);
+          }}
+        />
+
+        {/* Center Archival Lightbox Stage */}
+        <section className="stage-column">
+          {!activePage ? (
+            <div className="stage-viewport">
+              <div style={{ textAlign: 'center', maxWidth: 340 }}>
+                <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>
+                  {t.noPagesTitle}
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+                  {t.noPagesDesc}
+                </div>
+              </div>
+            </div>
+          ) : mode === 'compare' ? (
+            <CurtainViewer
+              t={t}
+              original={activePage.unwarpedOriginal}
+              cleaned={activePage.cleanedImage}
+              sealRegions={activePage.stats.sealRegions}
+              splitPos={splitPos}
+              onSplitPosChange={setSplitPos}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              brushMode={brushMode}
+              onBrushModeChange={setBrushMode}
+              brushRadius={brushRadius}
+              onBrushRadiusChange={setBrushRadius}
+              brushStrokesCount={activePage.brushStrokes.length}
+              onAddBrushStroke={(stroke) => {
+                reprocessPage(activePage.id, (p) => ({
+                  brushStrokes: [...p.brushStrokes, stroke]
+                }));
+              }}
+              onUndoBrush={() => {
+                reprocessPage(activePage.id, (p) => ({
+                  brushStrokes: p.brushStrokes.slice(0, -1)
+                }));
+              }}
+              onClearBrush={() => {
+                reprocessPage(activePage.id, () => ({
+                  brushStrokes: []
+                }));
+              }}
+              holdingOriginalPeek={holdingSpace}
+            />
+          ) : mode === 'perspective' ? (
+            <PerspectiveOverlay
+              t={t}
+              rawImage={activePage.rawImage}
+              quad={activePage.draftQuad}
+              aspectPreset={activePage.aspectPreset}
+              hasAppliedUnwarp={Boolean(activePage.appliedQuad)}
+              onQuadChange={(quad) => {
+                setPages((prev) =>
+                  prev.map((p) =>
+                    p.id === activePage.id ? { ...p, draftQuad: quad } : p
+                  )
+                );
+              }}
+              onAspectChange={(aspectPreset) => {
+                setPages((prev) =>
+                  prev.map((p) =>
+                    p.id === activePage.id ? { ...p, aspectPreset } : p
+                  )
+                );
+              }}
+              onAutoDetect={() => {
+                const quad = detectDocumentQuad(activePage.rawImage);
+                setPages((prev) =>
+                  prev.map((p) =>
+                    p.id === activePage.id ? { ...p, draftQuad: quad } : p
+                  )
+                );
+                notify(t.perspDetectedToast);
+              }}
+              onResetCorners={() => {
+                const quad = fullImageQuad(
+                  activePage.rawImage.width,
+                  activePage.rawImage.height
+                );
+                setPages((prev) =>
+                  prev.map((p) =>
+                    p.id === activePage.id ? { ...p, draftQuad: quad } : p
+                  )
+                );
+              }}
+              onApplyUnwarp={() => {
+                reprocessPage(activePage.id, (p) => ({
+                  appliedQuad: p.draftQuad,
+                  hasExplicitAppliedQuad: true
+                }));
+                notify(t.perspAppliedToast);
+                setMode('compare');
+              }}
+              onRevertUnwarp={() => {
+                reprocessPage(activePage.id, () => ({
+                  appliedQuad: undefined,
+                  hasExplicitAppliedQuad: true
+                }));
+                notify(t.perspRevertedToast);
+              }}
+            />
+          ) : (
+            <CropComposerStage
+              t={t}
+              activePageId={activePage.id}
+              cleanedPagesMap={cleanedPagesMap}
+              crops={crops}
+              composerOpts={composerOpts}
+              onComposerOptsChange={(patch) =>
+                setComposerOpts((prev) => ({ ...prev, ...patch }))
+              }
+              onAddCrop={(crop) => setCrops((prev) => [...prev, crop])}
+              onRemoveCrop={(id) =>
+                setCrops((prev) => prev.filter((c) => c.id !== id))
+              }
+              onClearCrops={() => setCrops([])}
+              onAutoSampleCrops={() => {
+                const pid = activePage.id;
+                setCrops([
+                  { id: `auto-1-${Date.now()}`, pageId: pid, x: 0.06, y: 0.175, width: 0.88, height: 0.21 },
+                  { id: `auto-2-${Date.now()}`, pageId: pid, x: 0.06, y: 0.405, width: 0.88, height: 0.23 },
+                  { id: `auto-3-${Date.now()}`, pageId: pid, x: 0.06, y: 0.655, width: 0.88, height: 0.22 }
+                ]);
+              }}
+              onExportWorksheetPdf={() => void handleExportWorksheetPdf()}
+              onExportWorksheetPng={(idx) => void handleExportWorksheetPng(idx)}
+            />
+          )}
+
+          {/* Bottom Telemetry Status Strip */}
+          <div className="stage-statusbar">
+            <div className="status-metrics mono">
+              {activePage && (
+                <>
+                  <span className="status-chip">
+                    {activePage.stats.width}×{activePage.stats.height} px
+                  </span>
+                  <span className="status-chip">
+                    {activePage.stats.elapsedMs} ms
+                  </span>
+                  <span className="status-chip">
+                    {t.metricErased}: {totalErasedPct}
+                  </span>
+                  <span className="status-chip">
+                    {t.metricUniformity}:{' '}
+                    {Math.round(activePage.stats.illuminationUniformityBefore * 100)}% →{' '}
+                    {Math.round(activePage.stats.illuminationUniformityAfter * 100)}%
+                  </span>
+                  {activePage.stats.sealRegions.length > 0 && (
+                    <span className="status-chip" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                      <span className="seal-dot" />
+                      {t.metricSeals}: {activePage.stats.sealRegions.length}
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+            <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+              {t.metricLocalRam}
+            </span>
+          </div>
+        </section>
+
+        {/* Right Precision Inspector */}
+        <InspectorPanel
+          t={t}
+          options={activePage?.options ?? DEFAULT_SCAN_OPTIONS}
+          activePreset={activePage?.activePreset ?? null}
+          customPresets={customPresets}
+          stats={activePage?.stats ?? null}
+          pageCount={pages.length}
+          onChangeOptions={(patch) => {
+            if (!activePage) return;
+            reprocessPage(activePage.id, (p) => ({
+              options: { ...p.options, ...patch },
+              activePreset: null
+            }));
+          }}
+          onApplyPreset={(presetId) => {
+            if (!activePage) return;
+            reprocessPage(activePage.id, (p) => ({
+              options: { ...p.options, ...PRESET_OPTIONS[presetId] },
+              activePreset: presetId
+            }));
+          }}
+          onApplyCustomPreset={(cp) => {
+            if (!activePage) return;
+            reprocessPage(activePage.id, (p) => ({
+              options: { ...p.options, ...cp.options },
+              activePreset: cp.id
+            }));
+          }}
+          onSaveCustomPreset={() => {
+            if (!activePage) return;
+            const nextNum = customPresets.length + 1;
+            const nextPreset: CustomPresetItem = {
+              id: `custom-${Date.now()}`,
+              name: `${t.customPresetName} ${nextNum}`,
+              options: { ...activePage.options }
+            };
+            setCustomPresets((prev) => [...prev.slice(-3), nextPreset]);
+            notify(t.customPresetSaved);
+          }}
+          onExportPng={() => void handleExportCurrentImage('png')}
+          onExportJpg={() => void handleExportCurrentImage('jpeg')}
+          onExportAllPdf={() => void handleExportAllPdf()}
+          onExportRecipe={() => {
+            if (!activePage) return;
+            const json = JSON.stringify(activePage.options, null, 2);
+            triggerDownload(json, 'cleanscan-recipe.json', 'application/json');
+            notify(t.exportedToast.replace('{name}', 'cleanscan-recipe.json'));
+          }}
+          onImportRecipe={(file) => {
+            if (!activePage) return;
+            void file.text().then((txt) => {
+              try {
+                const parsed = JSON.parse(txt) as Partial<ScanOptions>;
+                if (typeof parsed !== 'object' || parsed === null) {
+                  throw new Error('Invalid JSON');
+                }
+                reprocessPage(activePage.id, (p) => ({
+                  options: { ...p.options, ...parsed },
+                  activePreset: null
+                }));
+                notify(t.recipeImportedToast);
+              } catch {
+                notify(t.recipeInvalidToast);
+              }
+            });
+          }}
+        />
+      </main>
+
+      {showShortcuts && (
+        <ShortcutsModal t={t} onClose={() => setShowShortcuts(false)} />
+      )}
+
+      {toast && <div className="toast-pill">{toast}</div>}
+    </div>
+  );
+};

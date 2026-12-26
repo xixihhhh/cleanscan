@@ -1,0 +1,120 @@
+<div align="center">
+
+<img src="docs/assets/social-preview.png" alt="CleanScan 净扫台离线文档扫描工作台" width="100%" />
+
+# CleanScan · 净扫台
+
+**100% 纯本地离线文档扫描与试卷去手写工作台 —— 擦除试卷笔迹、拉平阴影合同、精准保护红章。**
+
+*零云端上传 · 零水印 · 开源免费的扫描全能王 / 试卷宝替代方案*
+
+[![在线离线工作台](https://img.shields.io/badge/立即使用-xixihhhh.github.io%2Fcleanscan-0C0C0E?style=flat-square)](https://xixihhhh.github.io/cleanscan/)
+[![CI](https://img.shields.io/github/actions/workflow/status/xixihhhh/cleanscan/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/xixihhhh/cleanscan/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/xixihhhh/cleanscan?style=flat-square&color=DC2626)](https://github.com/xixihhhh/cleanscan/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-53514B?style=flat-square)](LICENSE)
+
+[**打开免安装网页工作台 →**](https://xixihhhh.github.io/cleanscan/) · [**English README**](README.md) · [**命令行批量处理**](#命令行-cli-与本地离线服务)
+
+</div>
+
+---
+
+## 为什么做净扫台（CleanScan）？
+
+家长想把孩子做过的试卷还原成空白卷重练、上班族想把盖有公章的纸质合同拍成干净的 PDF 归档——不该被迫把隐私文件上传到商业云端，也不该为了去水印而按月付费。
+
+**净扫台（CleanScan）** 用纯 TypeScript 实现了真正的像素级计算机视觉引擎：
+- **网页工作台（GitHub Pages / 离线包）**：所有像素算法 100% 在本地浏览器内存中完成，断网可用，浏览器开发者工具可验证 **0 外部网络请求**。
+- **跨平台 CLI（`npx cleanscan`）**：无原生 C++ 编译依赖，支持 macOS / Linux / Windows 命令行批量去手写、拼版 A4 错题卷与本地自托管服务。
+
+---
+
+## 真实效果预览
+
+### 1. 实时拉帘对照 —— 试卷去手写与手机斜向阴影消除
+
+![净扫台浅色档案工作台 — 试卷去手写](docs/assets/studio-light-exam.png)
+
+*左侧：带斜向手机阴影、泛黄纸底、蓝色水笔解答、浅灰铅笔草稿与红色教师批改痕迹的试卷照片；右侧：白底黑字 300DPI 空白档案打印件。*
+
+### 2. 公章自动识别保护 —— 暗黑模式下的红章商务合同
+
+![净扫台暗黑工作台 — 合同保红章](docs/assets/studio-dark-contract.png)
+
+*蓝色批注、右上角红色审阅勾划、桌面透视倾斜与台灯角落阴影全部消除，而圆形朱红公章（`★ 净扫台数字档案演示专用章`）通过环形空间几何密度算法自动锁定保护，鲜明锐利。*
+
+### 3. 错题框选与 300DPI A4 自动拼版
+
+![净扫台错题拼版 A4](docs/assets/studio-composer-a4.png)
+
+*在多页净扫试卷上拖拽框选错题区域，自动按页边距、编号角标（`01 / 02 / 03`）与留白答题空间排入标准 ISO A4 错题卷，一键导出无水印 PDF 或高清 PNG。*
+
+---
+
+## 核心像素级视觉引擎（非假 CSS 滤镜）
+
+引擎位于 `src/engine/`，所有核心步骤均直接运算 RGBA 像素缓冲并通过 47 项 Vitest 像素级断言验证：
+
+| 模块 | 核心算法 | 解决的实际痛点 |
+| --- | --- | --- |
+| **`illumination.ts`** | 多尺度最大白度形态学膨胀（`lum - 0.65 * chroma`）+ 双遍可分离盒式滤波 + 除法光照归一化 `255 * src / bg` | 彻底消除手机斜向黑影、书脊折痕影与暖黄灯光偏色，同时避免红章颜色污染背景估计 |
+| **`handwriting.ts`** | HSV + 感知亮度/彩度墨水分离 + 2px 印刷黑字保护环 + 连通域四象限/12扇区环形公章检测 | 独立开关擦除 **蓝笔**、**红笔批改**、**浅灰铅笔**，无损保留印刷黑字与 **朱红公章** |
+| **`perspective.ts`** | 部分主元高斯消元 3×3 平面单应性矩阵求解 + 双线性逆向像素重采样 + 桌面纸边自动识别 | 将歪斜拍摄的合同或试卷一键展平为方正 `自适应` / `A4 竖版` / `A4 横版` / `Letter` 平面 |
+| **`composer.ts`** | 多页错题裁剪 + 自动流式/双栏 A4 排版 + 内置纯 TS 点阵标号渲染 | 自动生成带页眉、题号与留白作答区的 150/300 DPI 标准 A4 错题本 |
+| **`pdf.ts`** | 零依赖纯 JS `%PDF-1.4` 二进制生成器（支持 JPEG `/DCTDecode` 与无损 `/DeviceRGB`） | 导出精确 ISO A4 物理尺寸（`595.28 × 841.89 pt`）的多页无水印 PDF |
+
+---
+
+## 桌面级工作台交互能力
+
+- **批量文档队列**：支持多图拖拽导入、`Ctrl/Cmd + V` 剪贴板直接粘贴、上下排序、90° 旋转、复制、以及一键「同步当前参数至全部页」。
+- **局部修图笔刷**：在主画布上直接使用 **红章保留笔**（手动锁定残缺或异形印章）、**手动橡皮笔**、**笔迹还原笔**，支持 `Ctrl/Cmd + Z` 撤销。
+- **场景预设与配方复用**：内置 `试卷还原空白`、`合同保红章`、`笔记去阴影`、`档案黑白` 4 套预设，支持 `localStorage` 保存自定义预设，并可导出/导入与 CLI 通用的 JSON 配方文件。
+- **完整快捷键系统**：按 `?` 打开快捷键面板（`Space` 按住对比原图、`1/2/3` 切工作模式、`[`/`]` 调笔刷、`Ctrl/Cmd+E` 导出 PDF、`T` 切深浅主题、`L` 切中英文）。
+
+---
+
+## 命令行 CLI 与本地离线服务
+
+需要 Node.js `>= 20`：
+
+```bash
+# 生成内置高仿真样张并演示清洗与 2 页 A4 PDF 导出
+npx cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf
+
+# 批量擦除整个目录的试卷手写与阴影，输出空白 A4 PDF
+npx cleanscan scan ./raw-exams -o ./clean-exams --preset exam --pdf blank-exam.pdf
+
+# 批量处理拍摄的合同：自动识别纸边展平 + 保护红章 + 导出归档 PDF
+npx cleanscan scan ./contracts -o ./clean-contracts \
+  --preset contract --protect-seal --auto-unwarp --pdf archive.pdf
+
+# 将多张错题截图直接排成 300DPI 双栏 A4 错题卷 PDF
+npx cleanscan compose q1.png q2.png q3.png -o mistakes.pdf --dpi 300 --columns 2 --title "MATH REVIEW"
+
+# 在本机启动 100% 离线的网页工作台服务
+npx cleanscan serve --port 4173
+```
+
+---
+
+## 本地开发与验证
+
+```bash
+git clone https://github.com/xixihhhh/cleanscan.git
+cd cleanscan
+npm install
+
+npm run dev        # 启动本地开发工作台
+npm run typecheck  # 严格 TypeScript 类型检查（Web + CLI）
+npm test           # 运行全部 47 项计算机视觉与 CLI 测试
+npm run build      # 编译 CLI (dist/) 并构建静态离线工作台 (docs/)
+```
+
+## 隐私承诺
+
+净扫台运行过程中 **不发起任何外部网络请求**：无云端 OCR 上传、无第三方字体 CDN、无埋点统计。文档像素始终留在你自己的设备内存中。
+
+## 开源协议
+
+MIT © [xixihhhh](https://github.com/xixihhhh)
