@@ -1,14 +1,15 @@
 /* CleanScan v0.3.0 — Cache-First Offline PWA Service Worker */
 const CACHE_PREFIX = 'cleanscan-pwa-';
-const CACHE_NAME = 'cleanscan-pwa-v0.3.0';
+const CACHE_NAME = 'cleanscan-pwa-v0.3.0-2573a187';
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
-  "./studio-assets/index-C6KzH1Wx.css",
-  "./studio-assets/index-sr_RvuY3.js",
+  "./studio-assets/index-Bdme7HiX.js",
+  "./studio-assets/index-BVHtuh_h.css",
+  "./studio-assets/libheif-bundle-B5QM4BzR.js",
   "./studio-assets/pdf-CcZYcL52.js",
   "./studio-assets/pdf.worker.min.mjs"
 ];

@@ -29,6 +29,7 @@ interface FilmstripProps {
   pages: FilmstripPageItem[];
   activePageId: string | null;
   pdfImportProgress?: PdfImportProgress | null;
+  heicDecodingFile?: string | null;
   onSelectPage: (id: string) => void;
   onUploadFiles: (files: FileList | File[]) => void;
   onLoadDemo: (kind: DemoDocumentKind) => void;
@@ -44,6 +45,7 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
   pages,
   activePageId,
   pdfImportProgress,
+  heicDecodingFile,
   onSelectPage,
   onUploadFiles,
   onLoadDemo,
@@ -92,7 +94,7 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,application/pdf,.pdf"
+          accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif,application/pdf,.pdf"
           multiple
           hidden
           data-testid="file-upload-input"
@@ -141,6 +143,20 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
                 )}%`
               }}
             />
+          </div>
+        </div>
+      )}
+
+      {heicDecodingFile && (
+        <div className="pdf-progress-card" data-testid="heic-decode-progress">
+          <div className="pdf-progress-head">
+            <span className="pdf-progress-label">
+              {t.heicDecodingLabel.replace('{name}', heicDecodingFile)}
+            </span>
+            <span className="mono pdf-progress-pct">WASM</span>
+          </div>
+          <div className="pdf-progress-track">
+            <div className="pdf-progress-fill" style={{ width: '100%' }} />
           </div>
         </div>
       )}

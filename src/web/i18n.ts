@@ -50,6 +50,13 @@ export interface Translations {
   pdfImportingLabel: string;
   pdfImportedToast: string;
   pdfImportErrorToast: string;
+  heicDecodingLabel: string;
+  heicImportedToast: string;
+  webviewGuardTitle: string;
+  webviewGuardMessage: string;
+  webviewCopyLink: string;
+  webviewCopied: string;
+  webviewCopiedToast: string;
   demosHeading: string;
   demoExam: string;
   demoContract: string;
@@ -220,12 +227,19 @@ export const DICTIONARY: Record<Locale, Translations> = {
     themeToggle: '切换深浅主题',
     langToggle: 'EN',
     pagesHeading: '文档队列',
-    dropOrUpload: '拖入图片 / PDF 或点击添加',
-    dropHint: '支持 PNG / JPG / WebP 与多页 PDF 本地导入',
+    dropOrUpload: '拖入图片 / HEIC / PDF 或点击添加',
+    dropHint: '支持 PNG / JPG / WebP / iPhone HEIC 与多页 PDF 本地导入',
     pasteHint: '也支持 Ctrl/Cmd + V 直接粘贴截图',
     pdfImportingLabel: '正在本地解析 PDF · 第 {cur} / {total} 页',
     pdfImportedToast: '已本地解析 PDF 共 {n} 页（2× 高清）',
     pdfImportErrorToast: 'PDF 文件无法解析或已加密，请确认后重试',
+    heicDecodingLabel: '正在本地 WASM 解码 iPhone HEIC · {name}',
+    heicImportedToast: '已本地解码 {n} 张 iPhone HEIC 照片（零上传）',
+    webviewGuardTitle: '内置浏览器提示',
+    webviewGuardMessage: '检测到微信 / 小红书 / QQ / 微博 / 飞书内置浏览器，可能拦截 PDF 导出或离线安装。请点右上角「···」选择「在浏览器打开」。',
+    webviewCopyLink: '复制链接',
+    webviewCopied: '已复制',
+    webviewCopiedToast: '链接已复制，请粘贴到系统浏览器打开',
     demosHeading: '内置仿真样张',
     demoExam: '高三数学周测卷',
     demoContract: '红章商务合同',
@@ -388,12 +402,19 @@ export const DICTIONARY: Record<Locale, Translations> = {
     themeToggle: 'Toggle Light / Obsidian Theme',
     langToggle: '中文',
     pagesHeading: 'Document Queue',
-    dropOrUpload: 'Drop or add images / PDF',
-    dropHint: 'Batch PNG / JPG / WebP & multi-page PDF',
+    dropOrUpload: 'Drop or add images / HEIC / PDF',
+    dropHint: 'Batch PNG / JPG / WebP / iPhone HEIC & multi-page PDF',
     pasteHint: 'Or press Ctrl/Cmd + V to paste',
     pdfImportingLabel: 'Rasterizing PDF locally · Page {cur} / {total}',
     pdfImportedToast: 'Imported {n} PDF page(s) locally at 2× scale',
     pdfImportErrorToast: 'Unable to parse PDF file (corrupted or encrypted)',
+    heicDecodingLabel: 'Decoding iPhone HEIC locally via WASM · {name}',
+    heicImportedToast: 'Decoded {n} iPhone HEIC photo(s) locally (zero upload)',
+    webviewGuardTitle: 'In-App Browser',
+    webviewGuardMessage: 'WeChat / Xiaohongshu / QQ / Weibo / Lark WebView may block local file exports or PWA install. Tap "···" → "Open in Browser".',
+    webviewCopyLink: 'Copy Link',
+    webviewCopied: 'Copied',
+    webviewCopiedToast: 'Link copied — open it in Safari, Chrome, or Edge',
     demosHeading: 'Procedural Samples',
     demoExam: 'Math Exam Sheet',
     demoContract: 'Stamped Contract',

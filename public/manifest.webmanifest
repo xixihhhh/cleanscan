@@ -10,6 +10,17 @@
   "background_color": "#F7F6F2",
   "theme_color": "#0C0C0E",
   "categories": ["productivity", "utilities", "education"],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "image/*": [".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif"],
+        "image/heic": [".heic"],
+        "image/heif": [".heif"],
+        "application/pdf": [".pdf"]
+      }
+    }
+  ],
   "icons": [
     {
       "src": "./assets/icon-192.png",

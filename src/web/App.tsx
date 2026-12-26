@@ -32,8 +32,12 @@ import {
   composeA4Worksheets,
   createBrushHistory,
   cropImage,
+  decodeHeicFile,
   detectDocumentQuadAdvanced,
   generateRealisticDemo,
+  getHeicFallbackTip,
+  hasHeicMagicBytes,
+  isHeicFile,
   isPdfFile,
   pushBrushStroke,
   rasterizePdfFile,
@@ -74,6 +78,12 @@ import {
 import { ShortcutsModal } from './components/ShortcutsModal.js';
 import { PwaInstallModal } from './components/PwaInstallModal.js';
 import { PrivacyAuditPopover } from './components/PrivacyAuditPopover.js';
+import { WebViewGuardBanner } from './components/WebViewGuardBanner.js';
+import {
+  LaunchQueueLike,
+  detectInAppWebView,
+  extractLaunchQueueFiles
+} from './webviewGuard.js';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -216,6 +226,9 @@ export const App: React.FC = () => {
   const [showPrivacyPopover, setShowPrivacyPopover] = useState<boolean>(false);
   const [pdfImportProgress, setPdfImportProgress] =
     useState<PdfImportProgress | null>(null);
+  const [heicDecodingFile, setHeicDecodingFile] = useState<string | null>(null);
+  const webviewInfo = useMemo(() => detectInAppWebView(), []);
+  const [webviewDismissed, setWebviewDismissed] = useState<boolean>(false);
   const privacyCollectorRef = useRef<PrivacyAuditCollector | null>(null);
   const [privacySnapshot, setPrivacySnapshot] = useState<PrivacyAuditSnapshot>({
     uploadedBytes: 0,
@@ -445,15 +458,15 @@ export const App: React.FC = () => {
 
   const handleUploadFiles = useCallback(
     async (files: FileList | File[]) => {
-      const list = Array.from(files).filter(
-        (f) => f.type.startsWith('image/') || isPdfFile(f)
-      );
-      if (list.length === 0) return;
+      const candidates = Array.from(files);
+      if (candidates.length === 0) return;
 
       const added: DocumentPage[] = [];
       let pdfPagesAdded = 0;
+      let heicPagesAdded = 0;
+      const failedHeicNames: string[] = [];
 
-      for (const file of list) {
+      for (const file of candidates) {
         if (isPdfFile(file)) {
           try {
             setPdfImportProgress({
@@ -500,6 +513,58 @@ export const App: React.FC = () => {
           continue;
         }
 
+        // Sniff header magic bytes when MIME/extension may be missing (e.g. AirDrop HEIC)
+        let isHeic = isHeicFile(file);
+        if (!isHeic && (!file.type || file.type === 'application/octet-stream')) {
+          try {
+            const headBuf = await file.slice(0, 64).arrayBuffer();
+            if (hasHeicMagicBytes(headBuf)) {
+              isHeic = true;
+            }
+          } catch {
+            // ignore header sniff error
+          }
+        }
+
+        if (isHeic) {
+          setHeicDecodingFile(file.name);
+          try {
+            let rgba: RGBAImage;
+            try {
+              const decoded = await decodeHeicFile(file, { maxDimension: 2200 });
+              rgba = decoded.image;
+            } catch {
+              // Safari native HEIC fallback for 10-bit/HDR variants before surfacing tip
+              rgba = await fileToRgbaImage(file);
+            }
+            const detected = detectDocumentQuadAdvanced(rgba);
+            const id = `heic-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+            added.push(
+              buildProcessedPage(
+                id,
+                file.name.replace(/\.[^.]+$/, '') || 'HEIC',
+                rgba,
+                { ...DEFAULT_SCAN_OPTIONS },
+                'contract',
+                detected.quad,
+                undefined,
+                'auto',
+                [],
+                undefined,
+                detected
+              )
+            );
+            heicPagesAdded++;
+          } catch {
+            failedHeicNames.push(file.name);
+          } finally {
+            setHeicDecodingFile(null);
+          }
+          continue;
+        }
+
+        if (!file.type.startsWith('image/')) continue;
+
         try {
           const rgba = await fileToRgbaImage(file);
           const detected = detectDocumentQuadAdvanced(rgba);
@@ -535,15 +600,43 @@ export const App: React.FC = () => {
               String(pdfPagesAdded)
             )
           );
+        } else if (heicPagesAdded > 0 && heicPagesAdded === added.length) {
+          notify(
+            DICTIONARY[locale].heicImportedToast.replace(
+              '{n}',
+              String(heicPagesAdded)
+            )
+          );
         } else {
           notify(
             `+${added.length} ${locale === 'zh' ? '页已载入本地内存' : 'page(s) loaded locally'}`
           );
         }
+      } else if (failedHeicNames.length > 0) {
+        notify(getHeicFallbackTip(locale, failedHeicNames));
       }
     },
     [locale, notify]
   );
+
+  const uploadFilesRef = useRef(handleUploadFiles);
+  uploadFilesRef.current = handleUploadFiles;
+
+  // PWA File Handling API (window.launchQueue): open OS-launched image / HEIC / PDF files directly
+  useEffect(() => {
+    const launchQueue = (
+      window as Window & { launchQueue?: LaunchQueueLike }
+    ).launchQueue;
+    if (!launchQueue || typeof launchQueue.setConsumer !== 'function') return;
+
+    launchQueue.setConsumer((launchParams) => {
+      void extractLaunchQueueFiles(launchParams).then((files) => {
+        if (files.length > 0) {
+          void uploadFilesRef.current(files);
+        }
+      });
+    });
+  }, []);
 
   // Global clipboard image paste support (Ctrl/Cmd + V)
   useEffect(() => {
@@ -805,6 +898,15 @@ export const App: React.FC = () => {
 
   return (
     <div className="studio-shell">
+      {webviewInfo.isInApp && !webviewDismissed && (
+        <WebViewGuardBanner
+          t={t}
+          appKind={webviewInfo.appKind}
+          onDismiss={() => setWebviewDismissed(true)}
+          onCopied={() => notify(t.webviewCopiedToast)}
+        />
+      )}
+
       {/* Top Swiss Archival Bar */}
       <header className="top-bar">
         <div className="brand-group">
@@ -987,6 +1089,7 @@ export const App: React.FC = () => {
           }))}
           activePageId={activePage?.id ?? null}
           pdfImportProgress={pdfImportProgress}
+          heicDecodingFile={heicDecodingFile}
           onSelectPage={(id) => {
             setActivePageId(id);
             setMobileTab('canvas');

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -7,13 +8,26 @@ const STUDIO_ASSETS_DIR = path.join(DOCS_DIR, 'studio-assets');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const VERSION = PKG.version || '0.3.0';
 
-const assetFiles = fs.existsSync(STUDIO_ASSETS_DIR)
-  ? fs
-      .readdirSync(STUDIO_ASSETS_DIR)
-      .filter((f) => !f.startsWith('.'))
-      .sort()
-      .map((f) => `./studio-assets/${f}`)
-  : [];
+function walkRelFiles(baseDir, currentDir = baseDir) {
+  if (!fs.existsSync(currentDir)) return [];
+  const results = [];
+  for (const entry of fs
+    .readdirSync(currentDir, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.name.startsWith('.')) continue;
+    const full = path.join(currentDir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkRelFiles(baseDir, full));
+    } else if (entry.isFile()) {
+      results.push(path.relative(baseDir, full).replace(/\\/g, '/'));
+    }
+  }
+  return results;
+}
+
+const assetFiles = walkRelFiles(STUDIO_ASSETS_DIR).map(
+  (rel) => `./studio-assets/${rel}`
+);
 
 const precacheUrls = [
   './',
@@ -24,9 +38,15 @@ const precacheUrls = [
   ...assetFiles
 ];
 
+const buildHash = crypto
+  .createHash('sha256')
+  .update(`${VERSION}:${precacheUrls.join('|')}`)
+  .digest('hex')
+  .slice(0, 8);
+
 const swSource = `/* CleanScan v${VERSION} — Cache-First Offline PWA Service Worker */
 const CACHE_PREFIX = 'cleanscan-pwa-';
-const CACHE_NAME = '${`cleanscan-pwa-v${VERSION}`}';
+const CACHE_NAME = '${`cleanscan-pwa-v${VERSION}-${buildHash}`}';
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 
 self.addEventListener('install', (event) => {
