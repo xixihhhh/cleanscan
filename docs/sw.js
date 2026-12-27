@@ -1,14 +1,14 @@
 /* CleanScan v0.4.0 — Cache-First Offline PWA Service Worker */
 const CACHE_PREFIX = 'cleanscan-pwa-';
-const CACHE_NAME = 'cleanscan-pwa-v0.4.0-cfde4efc';
+const CACHE_NAME = 'cleanscan-pwa-v0.4.0-ef29f7f5';
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
-  "./studio-assets/index-CjNsKgmW.css",
-  "./studio-assets/index-CVgBb0vB.js",
+  "./studio-assets/index-CQ6eLKve.css",
+  "./studio-assets/index-Q6d-G1n6.js",
   "./studio-assets/libheif-bundle-B5QM4BzR.js",
   "./studio-assets/pdf-CcZYcL52.js",
   "./studio-assets/pdf.worker.min.mjs"
@@ -43,39 +43,41 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  const scope = new URL(self.registration.scope);
+  if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
 
-  // Navigation requests: cache-first with clean index.html fallback for offline launch
+  // Never store a deep link, error page or query result over the installed shell.
   if (request.mode === 'navigate') {
     event.respondWith(
-      caches.match('./index.html').then(
-        (cached) =>
-          cached ||
-          fetch(request)
-            .then((response) => {
-              if (response.ok) {
-                const clone = response.clone();
-                caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone));
-              }
-              return response;
-            })
-            .catch(() => caches.match('./'))
-      )
+      fetch(request).catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        return (await cache.match('./index.html')) || offline();
+      })
     );
     return;
   }
 
-  // Static app shell & assets: cache-first, populate cache on miss
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.ok && response.type === 'basic') {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-        }
-        return response;
-      });
-    })
-  );
+  // Match this app's cache only. A missing asset must never receive HTML.
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const hit = await cache.match(request);
+    if (hit) return hit;
+    try {
+      const response = await fetch(request);
+      if (response.status === 200 && response.type === 'basic' && !response.redirected && !url.search) {
+        await cache.put(request, response.clone()).catch(() => {});
+      }
+      return response;
+    } catch {
+      return offline();
+    }
+  })());
 });
+
+function offline() {
+  return new Response('Unavailable offline', {
+    status: 503,
+    statusText: 'Service Unavailable',
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  });
+}

@@ -7,7 +7,7 @@ export interface Translations {
   offlineBadgeShort: string;
   offlineTooltip: string;
   privacyPopoverTitle: string;
-  privacyUploadedLabel: string;
+  privacyNoUpload: string;
   privacyExternalLabel: string;
   privacyLocalAssetsLabel: string;
   privacyNetOnline: string;
@@ -196,16 +196,16 @@ export const DICTIONARY: Record<Locale, Translations> = {
   zh: {
     brandName: 'CleanScan',
     brandSub: '净扫台',
-    offlineBadge: '100% 纯本地离线',
-    offlineBadgeShort: '纯本地',
-    offlineTooltip: '点击查看实时隐私审计：所有像素算法在浏览器本地内存运行，零云端上传、零水印',
-    privacyPopoverTitle: '实时零上传隐私审计',
-    privacyUploadedLabel: '已上传流量',
-    privacyExternalLabel: '外部请求数',
+    offlineBadge: '本地处理',
+    offlineBadgeShort: '本地',
+    offlineTooltip: '查看浏览器观测到的外部请求',
+    privacyPopoverTitle: '浏览器网络记录',
+    privacyNoUpload: '未观测到联网上传',
+    privacyExternalLabel: '浏览器观测到的外部请求：',
     privacyLocalAssetsLabel: '本地静态资源',
     privacyNetOnline: '当前在线',
-    privacyNetOffline: '已断网 · 离线验证',
-    privacyAirplaneTip: '建议现在直接开启飞行模式或断开 Wi-Fi，再拖入你的试卷或合同验证 100% 纯本地运行。',
+    privacyNetOffline: '当前离线',
+    privacyAirplaneTip: '文件在本机处理。这里仅统计浏览器记录的外部资源请求，无法测量上传流量。可在页面加载后断网试用。',
     installAppBtn: '安装离线桌面版',
     pwaInstalledBadge: '已作为离线应用运行',
     pwaModalTitle: '安装 CleanScan 净扫台离线桌面版',
@@ -380,16 +380,16 @@ export const DICTIONARY: Record<Locale, Translations> = {
   en: {
     brandName: 'CleanScan',
     brandSub: 'Archival Studio',
-    offlineBadge: '100% Offline Local',
+    offlineBadge: 'Local processing',
     offlineBadgeShort: 'Local',
-    offlineTooltip: 'Click to inspect live zero-upload privacy audit — all CV runs strictly in local browser RAM.',
-    privacyPopoverTitle: 'Live Zero-Upload Privacy Audit',
-    privacyUploadedLabel: 'Uploaded Bytes',
-    privacyExternalLabel: 'External Requests',
+    offlineTooltip: 'View external resource requests observed by your browser.',
+    privacyPopoverTitle: 'Browser network activity',
+    privacyNoUpload: 'No online upload observed',
+    privacyExternalLabel: 'External requests observed: ',
     privacyLocalAssetsLabel: 'Local App Assets',
     privacyNetOnline: 'Online',
-    privacyNetOffline: 'Offline · Verified',
-    privacyAirplaneTip: 'Try turning on Airplane Mode right now before dropping your exam/contract',
+    privacyNetOffline: 'Offline',
+    privacyAirplaneTip: 'Files are processed locally. This count covers cross-origin resources reported by the browser. It cannot measure upload traffic. Try going offline after loading the app.',
     installAppBtn: 'Install Offline App',
     pwaInstalledBadge: 'Running as Offline App',
     pwaModalTitle: 'Install CleanScan Offline Desktop App',

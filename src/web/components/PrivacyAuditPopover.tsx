@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ShieldCheck, Wifi, WifiOff, X } from 'lucide-react';
 import { Translations } from '../i18n.js';
-import { PrivacyAuditSnapshot, formatBytes } from '../privacyAudit.js';
+import { PrivacyAuditSnapshot } from '../privacyAudit.js';
 
 interface PrivacyAuditPopoverProps {
   t: Translations;
@@ -37,7 +37,7 @@ export const PrivacyAuditPopover: React.FC<PrivacyAuditPopoverProps> = ({
     };
   }, [onClose]);
 
-  const isZeroLeak =
+  const noExternalRequests =
     snapshot.uploadedBytes === 0 && snapshot.externalRequests === 0;
 
   return (
@@ -52,7 +52,7 @@ export const PrivacyAuditPopover: React.FC<PrivacyAuditPopoverProps> = ({
         <div className="privacy-popover-title-wrap">
           <span
             className="offline-dot"
-            style={{ background: isZeroLeak ? '#16a34a' : 'var(--accent)' }}
+            style={{ background: noExternalRequests ? '#16a34a' : 'var(--accent)' }}
           />
           <span className="privacy-popover-title">{t.privacyPopoverTitle}</span>
         </div>
@@ -67,30 +67,8 @@ export const PrivacyAuditPopover: React.FC<PrivacyAuditPopoverProps> = ({
       </div>
 
       <div className="privacy-summary-line mono" data-testid="privacy-audit-summary">
-        <span>
-          {t.privacyUploadedLabel}:{' '}
-          <strong>{formatBytes(snapshot.uploadedBytes)}</strong>
-        </span>
-        <span className="privacy-dot-sep">·</span>
-        <span>
-          {t.privacyExternalLabel}:{' '}
-          <strong>{snapshot.externalRequests}</strong>
-        </span>
-      </div>
-
-      <div className="privacy-metrics-grid">
-        <div className="privacy-metric-cell">
-          <div className="privacy-metric-label">{t.privacyUploadedLabel}</div>
-          <div className="privacy-metric-value mono">
-            {formatBytes(snapshot.uploadedBytes)}
-          </div>
-        </div>
-        <div className="privacy-metric-cell">
-          <div className="privacy-metric-label">{t.privacyExternalLabel}</div>
-          <div className="privacy-metric-value mono">
-            {snapshot.externalRequests}
-          </div>
-        </div>
+        <span>{t.privacyExternalLabel}<strong>{snapshot.externalRequests}</strong></span>
+        {noExternalRequests && <span>{t.privacyNoUpload}</span>}
       </div>
 
       <div className="privacy-meta-row">

@@ -64,8 +64,7 @@ import { detectBrowserInitialLang } from './lang.js';
 import {
   PrivacyAuditCollector,
   PrivacyAuditSnapshot,
-  createPrivacyAuditCollector,
-  formatBytes
+  createPrivacyAuditCollector
 } from './privacyAudit.js';
 import { BrandMark } from './components/BrandMark.js';
 import { Filmstrip } from './components/Filmstrip.js';
@@ -1007,7 +1006,7 @@ export const App: React.FC = () => {
               <span className="offline-dot" />
               <span className="offline-label-desktop">{t.offlineBadge}</span>
               <span className="offline-label-mobile mono">
-                {t.offlineBadgeShort} · {formatBytes(privacySnapshot.uploadedBytes)}
+                {t.offlineBadgeShort}
               </span>
               <ChevronDown
                 size={11}
