@@ -47,7 +47,7 @@ jobs:
           npm pack --pack-destination release-artifacts
           mv release-artifacts/cleanscan-*.tgz "release-artifacts/cleanscan-cli-${TAG}.tgz"
           (cd docs && zip -r "../release-artifacts/cleanscan-offline-web-${TAG}.zip" .)
-          sha256sum release-artifacts/* > release-artifacts/SHA256SUMS.txt
+          (cd release-artifacts && sha256sum "cleanscan-cli-${TAG}.tgz" "cleanscan-offline-web-${TAG}.zip" > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           ls -lh release-artifacts
 
       - name: Create GitHub Release
