@@ -1,3 +1,4 @@
+import { zlibSync } from 'fflate';
 import { RGBAImage } from './types.js';
 import { PAPER_SIZES_MM, PaperSizePreset } from './composer.js';
 
@@ -20,6 +21,7 @@ export const PAPER_SIZES_PT: Record<PaperSizePreset, { widthPt: number; heightPt
 };
 
 export type PdfPageInput =
+  | { kind: 'flate'; width: number; height: number; rgbBytes: Uint8Array }
   | {
       kind: 'jpeg';
       width: number;
@@ -74,6 +76,12 @@ function rgbaToRgbBytes(img: RGBAImage): Uint8Array {
     rgb[j + 2] = Math.round(src[i + 2] * a + 255 * (1 - a));
   }
   return rgb;
+}
+
+/** Pack one page at a time, without a second lossy JPEG conversion. */
+export function losslessPdfPage(image: RGBAImage): PdfPageInput {
+  const rgbBytes = zlibSync(rgbaToRgbBytes(image), { level: 3 });
+  return { kind: 'flate', width: image.width, height: image.height, rgbBytes };
 }
 
 /**
@@ -147,8 +155,8 @@ export function buildMultiPagePdf(
     const contentObjId = 5 + k * 3;
     const imageObjId = 6 + k * 3;
 
-    const imgW = page.kind === 'jpeg' ? page.width : page.image.width;
-    const imgH = page.kind === 'jpeg' ? page.height : page.image.height;
+    const imgW = page.kind === 'rgba' ? page.image.width : page.width;
+    const imgH = page.kind === 'rgba' ? page.image.height : page.height;
 
     const isLandscape = autoOrientation && imgW > imgH;
     const boxW = isLandscape ? paperDim.heightPt : paperDim.widthPt;
@@ -198,11 +206,12 @@ export function buildMultiPagePdf(
       pushBytes(page.jpegBytes);
       pushStr('\nendstream\nendobj\n');
     } else {
-      const rgbBytes = rgbaToRgbBytes(page.image);
+      const rgbBytes = page.kind === 'flate' ? page.rgbBytes : rgbaToRgbBytes(page.image);
       pushStr(
         `${imageObjId} 0 obj\n` +
           `<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} ` +
           `/ColorSpace /DeviceRGB /BitsPerComponent 8 ` +
+          (page.kind === 'flate' ? '/Filter /FlateDecode ' : '') +
           `/Length ${rgbBytes.length} >>\nstream\n`
       );
       pushBytes(rgbBytes);

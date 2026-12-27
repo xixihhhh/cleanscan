@@ -4,6 +4,11 @@ All notable changes to **CleanScan (净扫台)** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-27
+
+- Import nested folders, reorder by drag, keyboard or CLI `--order`, apply presets with progress and export one lossless A4 booklet.
+- Add blank, dot-grid and ruled worksheet templates with adjustable physical spacing. Preview, PDF and PNG share the same 150/300 DPI pages. The existing CLI `lined` style remains supported.
+
 ## [0.4.0] - 2026-12-26
 
 ### Added

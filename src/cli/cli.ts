@@ -13,6 +13,9 @@ import {
   ScanPresetId,
   ZipInputEntry,
   buildMultiPagePdf,
+  comparePageNames,
+  losslessPdfPage,
+  orderPages,
   composeA4Worksheets,
   createZipArchive,
   detectDocumentQuad,
@@ -29,7 +32,7 @@ import {
 } from './codec.js';
 import { startLocalStudioServer } from './server.js';
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 
 function printHelp(): void {
   console.log(`CleanScan v${VERSION} — 100% Local-First Document Scanner & Handwriting Eraser
@@ -42,7 +45,8 @@ Usage:
 
 Scan Options:
   -o, --out <dir>            Output directory for cleaned images (default: ./cleanscan-out)
-  --pdf <file.pdf>           Also export all cleaned pages as a multi-page A4 PDF
+  --pdf <file.pdf>           Export the cleaned pages as one lossless A4 PDF
+  --order <3,1,2>            1-based page order after expanding folders (natural numeric order)
   --zip <out.zip>            Package all cleaned pages into a print-ready local ZIP archive
   --compare-card             Include side-by-side Before/After comparison PNGs inside --zip
   --preset <name>            Preset: exam | contract | notes | bw
@@ -70,7 +74,10 @@ Compose Options:
   --dpi <150|300>            Output DPI (default: 150)
   --columns <1|2>            Layout columns per sheet (default: 1)
   --answer-space <0|30|50>   Blank/lined answer workspace % below each question (0, 30, or 50)
-  --answer-style <lined|blank> Answer workspace style (default: lined)
+  --answer-style <style>     blank | dot-grid | ruled (default: ruled, legacy lined supported)
+  --answer-spacing <mm>      2 to 12 mm (dot-grid 5, ruled 8)
+  --order <3,1,2>            1-based order of the question images
+  --png-dir <dir>            Also write the exact worksheet pages as PNG
   --header-bar               Render Exam Header Bar (NAME / DATE / SCORE) on Page 1
   --no-header-bar            Omit Exam Header Bar
   --title <text>             Header title on each sheet
@@ -87,6 +94,15 @@ Examples:
 function collectInputFiles(inputs: string[]): string[] {
   const results: string[] = [];
   const exts = new Set(['.png', '.jpg', '.jpeg']);
+  const walk = (folder: string) => {
+    const entries = fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => comparePageNames(a.name, b.name));
+    for (const entry of entries) {
+      if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
+      const file = path.join(folder, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (entry.isFile() && exts.has(path.extname(entry.name).toLowerCase())) results.push(file);
+    }
+  };
   for (const input of inputs) {
     const resolved = path.resolve(input);
     if (!fs.existsSync(resolved)) {
@@ -94,13 +110,7 @@ function collectInputFiles(inputs: string[]): string[] {
     }
     const st = fs.statSync(resolved);
     if (st.isDirectory()) {
-      const entries = fs.readdirSync(resolved).sort();
-      for (const entry of entries) {
-        const full = path.join(resolved, entry);
-        if (fs.statSync(full).isFile() && exts.has(path.extname(entry).toLowerCase())) {
-          results.push(full);
-        }
-      }
+      walk(resolved);
     } else if (st.isFile()) {
       results.push(resolved);
     }
@@ -272,7 +282,10 @@ export async function runCli(argv: string[]): Promise<number> {
     let columns: 1 | 2 = 1;
     let paperSize: PaperSizePreset = 'A4';
     let answerSpaceRatio: AnswerSpaceRatio | undefined;
-    let answerSpaceStyle: AnswerSpaceStyle = 'lined';
+    let answerSpaceStyle: AnswerSpaceStyle = 'ruled';
+    let answerSpacingMm: number | undefined;
+    let order: string | undefined;
+    let pngDir: string | undefined;
     let showHeaderBar = false;
     let title = 'CLEANSCAN MISTAKE WORKSHEET';
     let jsonMode = false;
@@ -296,8 +309,18 @@ export async function runCli(argv: string[]): Promise<number> {
         else if (rawPct === 50 || rawPct === 0.5) answerSpaceRatio = 0.5;
         else throw new Error(`Invalid --answer-space "${rawPct}". Use: 0 | 30 | 50`);
       } else if (arg === '--answer-style') {
-        const rawStyle = (rest[++i] ?? 'lined').toLowerCase();
-        answerSpaceStyle = rawStyle === 'blank' ? 'blank' : 'lined';
+        const rawStyle = (rest[++i] ?? '').toLowerCase();
+        if (rawStyle !== 'blank' && rawStyle !== 'dot-grid' && rawStyle !== 'ruled' && rawStyle !== 'lined') {
+          throw new Error('Invalid --answer-style. Use blank, dot-grid or ruled.');
+        }
+        answerSpaceStyle = rawStyle;
+      } else if (arg === '--answer-spacing' || arg === '--answer-spacing-mm') {
+        answerSpacingMm = parseFloatFlag(rest[++i], arg);
+      } else if (arg === '--order') {
+        order = rest[++i] ?? '';
+      } else if (arg === '--png-dir') {
+        pngDir = rest[++i];
+        if (!pngDir) throw new Error('Missing folder for --png-dir');
       } else if (arg === '--header-bar') showHeaderBar = true;
       else if (arg === '--no-header-bar') showHeaderBar = false;
       else if (arg === '--title') title = rest[++i] ?? title;
@@ -305,7 +328,7 @@ export async function runCli(argv: string[]): Promise<number> {
       else if (!arg.startsWith('-')) inputs.push(arg);
     }
 
-    const files = collectInputFiles(inputs);
+    const files = orderPages(collectInputFiles(inputs), order);
     if (files.length === 0) {
       throw new Error('No input PNG/JPEG files provided to compose.');
     }
@@ -322,17 +345,19 @@ export async function runCli(argv: string[]): Promise<number> {
       columns,
       answerSpaceRatio,
       answerSpaceStyle,
+      answerSpacingMm,
       showHeaderBar,
       headerTitle: title,
       showNumbers: true
     });
 
-    const pdfPages: PdfPageInput[] = sheets.map((sheet) => ({
-      kind: 'jpeg',
-      width: sheet.image.width,
-      height: sheet.image.height,
-      jpegBytes: encodeJpeg(sheet.image, 92)
-    }));
+    const pdfPages = sheets.map(sheet => losslessPdfPage(sheet.image));
+    if (pngDir) {
+      for (const sheet of sheets) {
+        const name = `worksheet-${String(sheet.pageNumber).padStart(3, '0')}.png`;
+        writeImageFile(path.resolve(pngDir, name), sheet.image, 'png');
+      }
+    }
     const pdfBytes = buildMultiPagePdf(pdfPages, { title, paperSize });
     const absPdf = path.resolve(outPdf);
     fs.mkdirSync(path.dirname(absPdf), { recursive: true });
@@ -349,6 +374,7 @@ export async function runCli(argv: string[]): Promise<number> {
             dpi,
             answerSpaceRatio: answerSpaceRatio ?? null,
             answerSpaceStyle,
+            answerSpacingMm: answerSpacingMm ?? (answerSpaceStyle === 'dot-grid' ? 5 : answerSpaceStyle === 'lined' ? 7.5 : 8),
             showHeaderBar,
             bytes: pdfBytes.length
           },
@@ -367,6 +393,7 @@ export async function runCli(argv: string[]): Promise<number> {
   if (command === 'scan') {
     const inputs: string[] = [];
     let outDir = './cleanscan-out';
+    let order: string | undefined;
     let pdfPath: string | undefined;
     let zipPath: string | undefined;
     let includeCompareCard = false;
@@ -380,6 +407,7 @@ export async function runCli(argv: string[]): Promise<number> {
       if (arg === '-o' || arg === '--out') outDir = rest[++i] ?? outDir;
       else if (arg === '--pdf') pdfPath = rest[++i];
       else if (arg === '--zip') zipPath = rest[++i];
+      else if (arg === '--order') order = rest[++i] ?? '';
       else if (arg === '--compare-card') includeCompareCard = true;
       else if (arg === '--format') {
         const f = (rest[++i] ?? 'png').toLowerCase();
@@ -414,7 +442,7 @@ export async function runCli(argv: string[]): Promise<number> {
       else throw new Error(`Unknown flag: ${arg}`);
     }
 
-    const files = collectInputFiles(inputs);
+    const files = orderPages(collectInputFiles(inputs), order);
     if (files.length === 0) {
       throw new Error('No input PNG/JPEG files found. Pass one or more image files or a directory.');
     }
@@ -430,6 +458,7 @@ export async function runCli(argv: string[]): Promise<number> {
       stats: ReturnType<typeof runScanPipeline>['stats'];
     }> = [];
 
+    const usedNames = new Set<string>();
     for (let idx = 0; idx < files.length; idx++) {
       const file = files[idx];
       const img = readImageFile(file);
@@ -440,16 +469,15 @@ export async function runCli(argv: string[]): Promise<number> {
       const res = runScanPipeline(img, perPageOpts);
       const base = path.basename(file, path.extname(file));
       const ext = format === 'jpeg' ? '.jpg' : '.png';
-      const outPath = path.join(absOut, `${base}-clean${ext}`);
+      let outputName = `${base}-clean${ext}`;
+      let copy = 2;
+      while (usedNames.has(outputName.toLowerCase())) outputName = `${base}-clean-${copy++}${ext}`;
+      usedNames.add(outputName.toLowerCase());
+      const outPath = path.join(absOut, outputName);
       writeImageFile(outPath, res.image, format);
 
       if (pdfPath) {
-        pdfPages.push({
-          kind: 'jpeg',
-          width: res.image.width,
-          height: res.image.height,
-          jpegBytes: encodeJpeg(res.image, 92)
-        });
+        pdfPages.push(losslessPdfPage(res.image));
       }
 
       if (zipPath) {

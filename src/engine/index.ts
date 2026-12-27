@@ -7,6 +7,7 @@ export * from './illumination.js';
 export * from './handwriting.js';
 export * from './composer.js';
 export * from './pdf.js';
+export * from './booklet.js';
 export * from './pdf-import.js';
 export * from './heic.js';
 export * from './zip-export.js';

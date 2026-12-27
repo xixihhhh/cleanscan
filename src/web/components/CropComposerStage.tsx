@@ -11,6 +11,7 @@ import {
 import {
   AnswerSpaceRatio,
   ComposeA4Options,
+  ComposedSheet,
   PAPER_SIZES_MM,
   PaperSizePreset,
   composeA4Worksheets,
@@ -31,8 +32,8 @@ interface CropComposerStageProps {
   onRemoveCrop: (id: string) => void;
   onClearCrops: () => void;
   onAutoSampleCrops: () => void;
-  onExportWorksheetPdf: () => void;
-  onExportWorksheetPng: (sheetIndex: number) => void;
+  onExportWorksheetPdf: (sheets: ComposedSheet[]) => void;
+  onExportWorksheetPng: (sheet: ComposedSheet) => void;
 }
 
 export const CropComposerStage: React.FC<CropComposerStageProps> = ({
@@ -66,7 +67,7 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
     y1: number;
   } | null>(null);
 
-  // Compose preview at 150 DPI for instant interactive responsiveness (300 DPI used on export when chosen)
+  // Preview, PDF and PNG share the exact same raster and page breaks.
   const composedSheets = useMemo(() => {
     const valid = crops
       .map((c) => {
@@ -86,10 +87,7 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
       .filter((x): x is NonNullable<typeof x> => x !== null);
 
     if (valid.length === 0) return [];
-    return composeA4Worksheets(valid, {
-      ...composerOpts,
-      dpi: 150
-    });
+    return composeA4Worksheets(valid, composerOpts);
   }, [crops, cleanedPagesMap, composerOpts]);
 
   const safeSheetIdx = Math.min(sheetPageIdx, Math.max(0, composedSheets.length - 1));
@@ -256,7 +254,8 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
             className="secondary-btn"
             style={{ height: 28, padding: '0 9px' }}
             disabled={!currentSheet}
-            onClick={() => onExportWorksheetPng(safeSheetIdx)}
+            onClick={() => currentSheet && onExportWorksheetPng(currentSheet)}
+            data-testid="worksheet-png"
           >
             <Download size={12} />
             <span>{t.composerExportPng}</span>
@@ -266,7 +265,8 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
             className="primary-cta"
             style={{ height: 28, padding: '0 10px' }}
             disabled={crops.length === 0}
-            onClick={onExportWorksheetPdf}
+            onClick={() => onExportWorksheetPdf(composedSheets)}
+            data-testid="worksheet-pdf"
           >
             <FileDown size={13} />
             <span>{t.composerExportPdf}</span>
@@ -291,24 +291,36 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
             ))}
           </div>
           {composerOpts.answerSpaceRatio > 0 && (
-            <div className="segmented">
-              <button
-                type="button"
-                className={`seg-btn ${composerOpts.answerSpaceStyle === 'lined' ? 'active' : ''}`}
-                onClick={() => onComposerOptsChange({ answerSpaceStyle: 'lined' })}
-                data-testid="answer-style-lined"
-              >
-                {t.composerAnswerLined}
-              </button>
-              <button
-                type="button"
-                className={`seg-btn ${composerOpts.answerSpaceStyle === 'blank' ? 'active' : ''}`}
-                onClick={() => onComposerOptsChange({ answerSpaceStyle: 'blank' })}
-                data-testid="answer-style-blank"
-              >
-                {t.composerAnswerBlank}
-              </button>
-            </div>
+            <>
+              <div className="segmented">
+                {(['blank', 'dot-grid', 'ruled'] as const).map(style => (
+                  <button
+                    key={style}
+                    type="button"
+                    className={`seg-btn ${composerOpts.answerSpaceStyle === style ? 'active' : ''}`}
+                    aria-pressed={composerOpts.answerSpaceStyle === style}
+                    onClick={() => onComposerOptsChange({
+                      answerSpaceStyle: style,
+                      answerSpacingMm: style === 'dot-grid' ? 5 : 8
+                    })}
+                    data-testid={`answer-style-${style}`}
+                  >
+                    {style === 'blank' ? t.composerAnswerBlank : style === 'dot-grid' ? t.composerDots : t.composerAnswerLined}
+                  </button>
+                ))}
+              </div>
+              {composerOpts.answerSpaceStyle !== 'blank' && (
+                <label className="answer-spacing">
+                  {t.composerSpacing}
+                  <select data-testid="answer-spacing" value={composerOpts.answerSpacingMm}
+                    onChange={e => onComposerOptsChange({ answerSpacingMm: Number(e.currentTarget.value) })}>
+                    {Array.from({ length: 11 }, (_, i) => i + 2).map(mm =>
+                      <option key={mm} value={mm}>{mm} mm</option>
+                    )}
+                  </select>
+                </label>
+              )}
+            </>
           )}
 
           <div className="segmented">
@@ -508,7 +520,7 @@ export const CropComposerStage: React.FC<CropComposerStageProps> = ({
                   className="curtain-frame"
                   style={{ width: sheetFit.w, height: sheetFit.h }}
                 >
-                  <canvas ref={sheetCanvasRef} className="curtain-canvas" />
+                  <canvas ref={sheetCanvasRef} className="curtain-canvas" data-testid="worksheet-preview" />
                 </div>
               ) : (
                 <div

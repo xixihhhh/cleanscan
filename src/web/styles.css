@@ -715,6 +715,23 @@ button:disabled {
   transition: border-color 120ms ease, background 120ms ease;
 }
 
+@media (min-width: 901px) {
+  .filmstrip-list .page-card {
+    flex: none;
+    display: grid;
+    grid-template-columns: 50px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 7px;
+  }
+  .filmstrip-list .page-thumb-frame {
+    grid-row: 1 / span 3;
+    height: 71px;
+    margin-bottom: 0;
+  }
+  .page-card-meta, .page-card-sub, .page-card-tools { grid-column: 2; min-width: 0; }
+  .page-card-tools .mini-icon-btn { width: 22px; }
+}
+
 .page-card:hover {
   border-color: var(--hairline-strong);
 }
@@ -799,6 +816,31 @@ button:disabled {
   color: var(--accent);
   background: var(--accent-soft);
 }
+
+.folder-picker { margin: 0 12px 6px; justify-content: center; }
+.reorder-hint { padding: 6px 12px 0; color: var(--ink-muted); font-size: 11px; }
+.page-card[draggable] { cursor: grab; }
+.page-card.drop-target { outline: 2px solid var(--accent); outline-offset: 1px; }
+.answer-spacing { display: inline-flex; align-items: center; gap: 5px; }
+.answer-spacing select { border: 1px solid var(--hairline); border-radius: 4px; background: var(--surface); color: var(--ink); padding: 4px; }
+.studio-shell[aria-busy='true'] .workspace-grid { pointer-events: none; }
+.batch-progress {
+  position: fixed;
+  z-index: 100;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 6px;
+  padding: 12px 18px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  box-shadow: 0 4px 18px #0002;
+}
+.batch-progress progress { width: min(220px, 70vw); accent-color: var(--accent); }
 
 .filmstrip-footer {
   padding: 10px 12px;
@@ -1742,6 +1784,9 @@ button:disabled {
     justify-content: flex-start;
   }
 
+  .stage-toolbar.composer-toolbar,
+  .composer-toolbar .toolbar-group { flex-wrap: wrap; }
+
   .stage-toolbar::-webkit-scrollbar {
     display: none;
   }
@@ -1805,6 +1850,8 @@ button:disabled {
     align-content: start;
   }
 
+  .page-thumb-frame { aspect-ratio: 4 / 3; }
+  .page-card-tools .mini-icon-btn { min-height: 34px; flex: 1; }
   .demo-btns {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;

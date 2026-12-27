@@ -68,18 +68,18 @@
 | **`quad-detect.ts`** | 多通道 3×3 Sobel 边缘梯度 + 凸包轮廓 + $O(k^2)$ 最大面积内接四边形角点拟合 + 边法向支持度打分 | 一键 **自动检测四角**，深色桌面、木纹桌面乃至同亮度彩色桌垫都能精准锁住倾斜纸边 |
 | **`brush-history.ts`** | 不可变笔刷历史栈（`擦除笔迹` / `保护印章/文字` / 撤销与重做） | 画布实时涂抹修图，支持 `Ctrl/Cmd + Z` 撤销与 `Ctrl/Cmd + Shift + Z` 重做 |
 | **`perspective.ts`** | 部分主元高斯消元 3×3 平面单应性矩阵求解 + 双线性逆向像素重采样 | 将歪斜拍摄的合同或试卷一键展平为方正 `自适应` / `A4 竖版` / `A4 横版` / `Letter` 平面 |
-| **`composer.ts`** | 多页错题裁剪 + 自动流式/双栏排版 + 内置纯 TS 点阵标号渲染 | 支持 `A4 / B5 / 16K` 纸张、`0% / 30% / 50%` 横线/空白留白答题区与 `NAME / DATE / SCORE` 试卷抬眉 |
-| **`pdf.ts`** | 零依赖纯 JS `%PDF-1.4` 二进制生成器（支持 JPEG `/DCTDecode` 与无损 `/DeviceRGB`） | 导出精确物理尺寸的 `A4 / B5 / 16K` 多页无水印 PDF |
+| **`composer.ts`** | 多页错题裁剪 + 自动流式/双栏排版 + 内置纯 TS 点阵标号渲染 | 支持 `A4 / B5 / 16K` 纸张、`0% / 30% / 50%` 点阵、横线或空白答题区与 `NAME / DATE / SCORE` 试卷抬眉 |
+| **`pdf.ts`** | 纯 JS `%PDF-1.4` 二进制生成器，内置本地 Flate 压缩（支持 JPEG `/DCTDecode` 与无损 `/DeviceRGB`） | 导出精确物理尺寸的 `A4 / B5 / 16K` 多页无水印 PDF |
 | **`zip-export.ts`** | 零依赖纯 TS ZIP 打包引擎（STORE + RFC 1951 DEFLATE + CRC-32 + UTF-8）与前后对比图生成器 | 一键把全部净扫页面（`01_page.png` / `.jpg`）与可选前后对比卡片打包为 `.zip`，直发打印店或插入 Word/WPS |
 | **`heic.ts`** | 按需懒加载本地 `libheif-js` WASM 解码器（独立 chunk、零外部 CDN） | iPhone 隔空投送的 `.HEIC` / `.HEIF` 试卷与合同照片在本地浏览器内存直接解码 |
 | **`pdf-import.ts`** | 本地打包 `pdfjs-dist` Web Worker（零外部 CDN，已写入 `sw.js` 离线预缓存）+ 2× 高清白底逐页光栅化 | 直接拖入多页扫描版试卷或合同 `.pdf`，按页导入文档队列，整本批量擦除手写后再导出纯净 A4 PDF |
 
 ---
 
-## 桌面与移动端工作台交互能力（v0.4.0）
+## 桌面与移动端工作台交互能力（v0.5.0）
 
 - **纯本地批量打包导出 ZIP（直发打印店 / Word / WPS）**：零外部依赖纯 TS ZIP 打包引擎（STORE/DEFLATE + CRC-32 + UTF-8 中文文件名），一键把全部净扫页面导出为 `01_page.png` / `.jpg` 压缩包，并可勾选附带前后对比卡片 PNG；Web 顶栏、右侧导出区与 CLI（`--zip <out.zip> --compare-card`）全面支持。
-- **错题重练卷增强模式**：在错题拼版工作台支持 **`A4 / B5 / 16K`** 三种试卷纸张、每题下方 **`0% / 30% / 50%` 横线或空白留白答题区**、以及可开关的 **试卷抬眉（姓名 / 日期 / 得分）**，右侧实时预览并精确写入导出 PDF。
+- **错题重练卷增强模式**：在错题拼版工作台支持 **`A4 / B5 / 16K`** 三种试卷纸张、每题下方 **`0% / 30% / 50%` 点阵、横线或空白答题区**、以及可开关的 **试卷抬眉（姓名 / 日期 / 得分）**，右侧实时预览并精确写入导出 PDF。
 - **iPhone `.HEIC` 本地 WASM 解码 + 多页 `.pdf` 导入（零外部 CDN）**：支持直接拖入 iPhone 隔空投送的 `.HEIC`/`.HEIF` 照片（按需懒加载本地 WASM）与扫描版整本 `.pdf`（内置本地 `pdfjs-dist` Worker 以 **2× 高清比例**逐页解析并预缓存于 `sw.js`）。
 - **微信/小红书内置浏览器拦截提示 & 系统文件关联**：自动识别微信/小红书/QQ/微博/飞书 WebView 并引导「在浏览器打开」，支持 PWA `file_handlers` 系统直开与全面屏 iPhone `viewport-fit=cover` 安全区适配。
 - 在顶栏查看浏览器观测到的外部资源请求次数。该数字不能测量上传流量，文件在本机处理。
@@ -94,27 +94,39 @@
 
 ---
 
+## 整本试卷与答题模板
+
+拖入文件夹或点「选择文件夹」。子目录也会读取，第 2 页排在第 10 页之前。首次导入会移除两张欢迎样例。拖动缩略图，或聚焦后按 Alt + ↑/↓ 调整顺序，按 Delete 移出队列。手机上也能用上下按钮。选好预设后同步到全部页，点击导出整本 A4 PDF。浏览器导入大图时将长边限制到 2200 像素，PDF 无损保存处理后的像素。
+
+错题拼版支持空白、默认 5 毫米点阵和 8 毫米横线，间距可调为 2 至 12 毫米。预览、PNG 与 PDF 共用所选 150 或 300 DPI 的页面。
+
+```sh
+# 例子中的试卷目录包含三张 PNG 或 JPEG
+cleanscan scan ./exam --order 3,1,2 --preset exam --pdf exam.pdf -o ./clean
+cleanscan compose ./questions --answer-style dot-grid --answer-spacing 6 --answer-space 50 --dpi 300 --png-dir ./sheets -o practice.pdf
+```
+
 ## 命令行 CLI 与本地离线服务
 
 需要 Node.js `>= 20`，直接从 GitHub Release 离线包免安装运行（零 404，无需 npm 源）：
 
 ```bash
 # 生成内置高仿真样张并演示清洗、2 页 A4 PDF 与批量 ZIP 导出
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf --zip ./demo-out/demo.zip
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf --zip ./demo-out/demo.zip
 
 # 批量擦除整个目录的试卷手写与阴影，输出空白 A4 PDF + 直发打印店的 ZIP（附前后对比图）
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan scan ./raw-exams -o ./clean-exams --preset exam --pdf blank-exam.pdf --zip cleaned.zip --compare-card
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan scan ./raw-exams -o ./clean-exams --preset exam --pdf blank-exam.pdf --zip cleaned.zip --compare-card
 
 # 批量处理拍摄的合同：自动识别纸边展平 + 保护红章 + 导出归档 PDF
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan scan ./contracts -o ./clean-contracts \
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan scan ./contracts -o ./clean-contracts \
   --preset contract --protect-seal --auto-unwarp --pdf archive.pdf
 
 # 将多张错题截图直接排成 B5 / 16K / A4 错题重练卷（带 30% 横线答题区与试卷抬眉）
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan compose q1.png q2.png q3.png -o practice-b5.pdf \
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan compose q1.png q2.png q3.png -o practice-b5.pdf \
   --paper B5 --dpi 300 --columns 1 --answer-space 30 --answer-style lined --header-bar --title "MATH REVIEW"
 
 # 在本机启动 100% 离线的网页工作台服务
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan serve --port 4173
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan serve --port 4173
 ```
 
 ---

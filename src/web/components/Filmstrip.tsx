@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Copy,
   FilePlus2,
+  FolderOpen,
   Layers,
   RotateCw,
   ShieldCheck,
@@ -33,7 +34,7 @@ interface FilmstripProps {
   onSelectPage: (id: string) => void;
   onUploadFiles: (files: FileList | File[]) => void;
   onLoadDemo: (kind: DemoDocumentKind) => void;
-  onMovePage: (id: string, dir: -1 | 1) => void;
+  onMovePage: (id: string, dir: number) => void;
   onRotatePage: (id: string) => void;
   onDuplicatePage: (id: string) => void;
   onDeletePage: (id: string) => void;
@@ -56,15 +57,9 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
   onSyncSettingsAll
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderRef = useRef<HTMLInputElement | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragOver(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      onUploadFiles(e.dataTransfer.files);
-    }
-  };
 
   return (
     <aside className="filmstrip-panel">
@@ -81,7 +76,7 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
           setDragOver(true);
         }}
         onDragLeave={() => setDragOver(false)}
-        onDrop={handleDrop}
+        onDrop={() => setDragOver(false)}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
@@ -112,6 +107,14 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
         <div className="drop-zone-sub">{t.dropHint}</div>
       </div>
 
+      <input type="file" {...{ webkitdirectory: '' }} multiple hidden ref={folderRef}
+        data-testid="folder-upload-input" onChange={e => {
+          if (e.currentTarget.files?.length) onUploadFiles(Array.from(e.currentTarget.files));
+          e.currentTarget.value = '';
+        }} />
+      <button type="button" className="secondary-btn folder-picker" onClick={() => folderRef.current?.click()}>
+        <FolderOpen size={13} />{t.openFolder}
+      </button>
       {pdfImportProgress && (
         <div className="pdf-progress-card" data-testid="pdf-import-progress">
           <div className="pdf-progress-head">
@@ -191,18 +194,50 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
         </div>
       </div>
 
+      {pages.length > 1 && <div className="reorder-hint">{t.reorderHint}</div>}
       <div className="filmstrip-list">
         {pages.map((page, idx) => {
           const isActive = page.id === activePageId;
           return (
             <div
               key={page.id}
-              className={`page-card ${isActive ? 'active' : ''}`}
+              className={`page-card ${isActive ? 'active' : ''} ${dropTarget === page.id ? 'drop-target' : ''}`}
+              draggable
+              onDragStart={e => {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('application/x-cleanscan-page', page.id);
+              }}
+              onDragOver={e => {
+                if (!e.dataTransfer.types.includes('application/x-cleanscan-page')) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                setDropTarget(page.id);
+              }}
+              onDragEnd={() => setDropTarget(null)}
+              onDragLeave={() => setDropTarget(null)}
+              onDrop={e => {
+                const id = e.dataTransfer.getData('application/x-cleanscan-page');
+                const from = pages.findIndex(p => p.id === id);
+                if (from === -1) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setDropTarget(null);
+                onMovePage(id, idx - from);
+              }}
               onClick={() => onSelectPage(page.id)}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+                if (e.target !== e.currentTarget) return;
+                if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onMovePage(page.id, e.key === 'ArrowUp' ? -1 : 1);
+                } else if (e.key === 'Delete') {
+                  e.preventDefault();
+                  onDeletePage(page.id);
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                  e.stopPropagation();
                   e.preventDefault();
                   onSelectPage(page.id);
                 }
@@ -210,7 +245,7 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
             >
               <div className="page-thumb-frame">
                 {page.thumbUrl ? (
-                  <img src={page.thumbUrl} alt={page.name} />
+                  <img src={page.thumbUrl} alt={page.name} draggable={false} />
                 ) : null}
               </div>
               <div className="page-card-meta">

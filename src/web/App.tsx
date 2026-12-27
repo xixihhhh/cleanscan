@@ -31,10 +31,11 @@ import {
   ZipInputEntry,
   buildMultiPagePdf,
   clearBrushHistory,
-  composeA4Worksheets,
+  comparePageNames,
+  losslessPdfPage,
+  movePage,
   createBrushHistory,
   createZipArchive,
-  cropImage,
   decodeHeicFile,
   detectDocumentQuadAdvanced,
   formatBatchPageFilename,
@@ -51,7 +52,8 @@ import {
   runScanPipeline,
   undoBrushStroke
 } from '../engine/index.js';
-import { ComposeA4Options } from '../engine/composer.js';
+import { ComposeA4Options, ComposedSheet } from '../engine/composer.js';
+import { droppedFiles } from './folder-drop.js';
 import { DemoDocumentKind } from '../engine/samples.js';
 import {
   fileToRgbaImage,
@@ -266,11 +268,15 @@ export const App: React.FC = () => {
     marginMm: initialPrefs.composerOpts?.marginMm ?? 14,
     answerSpaceMm: initialPrefs.composerOpts?.answerSpaceMm ?? 16,
     answerSpaceRatio: initialPrefs.composerOpts?.answerSpaceRatio ?? 0.3,
-    answerSpaceStyle: initialPrefs.composerOpts?.answerSpaceStyle ?? 'lined',
+    answerSpaceStyle: initialPrefs.composerOpts?.answerSpaceStyle === 'lined'
+      ? 'ruled' : initialPrefs.composerOpts?.answerSpaceStyle ?? 'ruled',
+    answerSpacingMm: initialPrefs.composerOpts?.answerSpacingMm ?? 8,
     showHeaderBar: initialPrefs.composerOpts?.showHeaderBar ?? true,
     showNumbers: initialPrefs.composerOpts?.showNumbers ?? true,
     headerTitle: initialPrefs.composerOpts?.headerTitle ?? 'CLEANSCAN MISTAKE WORKSHEET'
   });
+  const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
+  const batchBusy = useRef(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -466,17 +472,44 @@ export const App: React.FC = () => {
     []
   );
 
+  // Yield a frame between expensive operations so a long scan visibly advances.
+  const showProgress = useCallback(async (current: number, total: number) => {
+    setProgress({ current, total });
+    await new Promise<void>(resolve => window.setTimeout(resolve, 20));
+  }, []);
+
+  const runBatch = useCallback(async (work: () => Promise<void>) => {
+    if (batchBusy.current) return;
+    batchBusy.current = true;
+    try {
+      await work();
+    } catch {
+      notify(locale === 'zh' ? '处理未完成，请检查文件或分批重试。' : 'Could not finish. Check your files or try a smaller batch.');
+    } finally {
+      batchBusy.current = false;
+      setProgress(null);
+    }
+  }, [locale, notify]);
+
   const handleUploadFiles = useCallback(
-    async (files: FileList | File[]) => {
-      const candidates = Array.from(files);
-      if (candidates.length === 0) return;
+    async (files: FileList | File[], ordered = false) => runBatch(async () => {
+      const candidates = Array.from(files).filter(file =>
+        file.type.startsWith('image/') || !file.type || file.type === 'application/octet-stream' ||
+        isPdfFile(file) || isHeicFile(file)
+      );
+      if (!ordered) candidates.sort((a, b) => comparePageNames(a.webkitRelativePath || a.name, b.webkitRelativePath || b.name));
+      if (candidates.length === 0) {
+        notify(t.importFailed);
+        return;
+      }
 
       const added: DocumentPage[] = [];
       let pdfPagesAdded = 0;
       let heicPagesAdded = 0;
       const failedHeicNames: string[] = [];
 
-      for (const file of candidates) {
+      for (const [index, file] of candidates.entries()) {
+        if (candidates.length > 1) await showProgress(index + 1, candidates.length);
         if (isPdfFile(file)) {
           try {
             setPdfImportProgress({
@@ -503,7 +536,7 @@ export const App: React.FC = () => {
                   id,
                   label,
                   page.image,
-                  { ...DEFAULT_SCAN_OPTIONS },
+                  { ...DEFAULT_SCAN_OPTIONS, ...PRESET_OPTIONS.contract },
                   'contract',
                   detected.quad,
                   undefined,
@@ -554,7 +587,7 @@ export const App: React.FC = () => {
                 id,
                 file.name.replace(/\.[^.]+$/, '') || 'HEIC',
                 rgba,
-                { ...DEFAULT_SCAN_OPTIONS },
+                { ...DEFAULT_SCAN_OPTIONS, ...PRESET_OPTIONS.contract },
                 'contract',
                 detected.quad,
                 undefined,
@@ -573,7 +606,7 @@ export const App: React.FC = () => {
           continue;
         }
 
-        if (!file.type.startsWith('image/')) continue;
+        if (!file.type.startsWith('image/') && !/\.(?:png|jpe?g|webp|avif)$/i.test(file.name)) continue;
 
         try {
           const rgba = await fileToRgbaImage(file);
@@ -584,7 +617,7 @@ export const App: React.FC = () => {
               id,
               file.name.replace(/\.[^.]+$/, ''),
               rgba,
-              { ...DEFAULT_SCAN_OPTIONS },
+              { ...DEFAULT_SCAN_OPTIONS, ...PRESET_OPTIONS.contract },
               'contract',
               detected.quad,
               undefined,
@@ -600,7 +633,10 @@ export const App: React.FC = () => {
       }
 
       if (added.length > 0) {
-        setPages((prev) => [...prev, ...added]);
+        // The two welcome examples should never silently appear in the user's first booklet.
+        const welcome = new Set(['demo-exam-1', 'demo-contract-2']);
+        setPages((prev) => [...prev.filter(p => !welcome.has(p.id)), ...added]);
+        setCrops(prev => prev.filter(c => !welcome.has(c.pageId)));
         setActivePageId(added[0].id);
         setMobileTab('canvas');
         if (pdfPagesAdded > 0 && pdfPagesAdded === added.length) {
@@ -624,9 +660,11 @@ export const App: React.FC = () => {
         }
       } else if (failedHeicNames.length > 0) {
         notify(getHeicFallbackTip(locale, failedHeicNames));
+      } else {
+        notify(t.importFailed);
       }
-    },
-    [locale, notify]
+    }),
+    [locale, notify, runBatch, showProgress, t.importFailed]
   );
 
   const uploadFilesRef = useRef(handleUploadFiles);
@@ -712,25 +750,21 @@ export const App: React.FC = () => {
     [activePage, notify, t.exportedToast]
   );
 
-  const handleExportAllPdf = useCallback(async () => {
-    if (pages.length === 0) return;
-    const pdfInputs: PdfPageInput[] = [];
-    for (const p of pages) {
-      const jpegBytes = await rgbaToEncodedBytes(p.cleanedImage, 'image/jpeg', 0.92);
-      pdfInputs.push({
-        kind: 'jpeg',
-        width: p.cleanedImage.width,
-        height: p.cleanedImage.height,
-        jpegBytes
-      });
-    }
-    const pdfBytes = buildMultiPagePdf(pdfInputs, {
-      title: 'CleanScan Archival Export'
-    });
-    const fname = `cleanscan-archive-${pages.length}p.pdf`;
-    triggerDownload(pdfBytes, fname, 'application/pdf');
-    notify(t.exportedToast.replace('{name}', fname));
-  }, [pages, notify, t.exportedToast]);
+  const exportPdf = useCallback((images: RGBAImage[], file: string, title: string, paperSize: ComposeA4Options['paperSize']) =>
+    runBatch(async () => {
+      if (!images.length) return;
+      const inputs: PdfPageInput[] = [];
+      for (const [index, image] of images.entries()) {
+        await showProgress(index + 1, images.length);
+        inputs.push(losslessPdfPage(image));
+      }
+      triggerDownload(buildMultiPagePdf(inputs, { title, paperSize }), file, 'application/pdf');
+      notify(t.exportedToast.replace('{name}', file));
+    }), [notify, runBatch, showProgress, t.exportedToast]);
+
+  const handleExportAllPdf = useCallback(() => exportPdf(
+    pages.map(page => page.cleanedImage), `cleanscan-archive-${pages.length}p.pdf`, 'CleanScan Archival Export', 'A4'
+  ), [pages, exportPdf]);
 
   const handleExportAllZip = useCallback(async () => {
     if (pages.length === 0) return;
@@ -763,77 +797,39 @@ export const App: React.FC = () => {
     notify(t.exportedToast.replace('{name}', fname));
   }, [pages, zipFormat, zipIncludeCompare, notify, t.exportedToast]);
 
-  const handleExportWorksheetPdf = useCallback(async () => {
-    const map: Record<string, RGBAImage> = {};
-    for (const p of pages) map[p.id] = p.cleanedImage;
-    const problems = crops
-      .map((c) => {
-        const img = map[c.pageId];
-        if (!img) return null;
-        return {
-          id: c.id,
-          label: c.label,
-          image: cropImage(img, {
-            x: c.x * img.width,
-            y: c.y * img.height,
-            width: c.width * img.width,
-            height: c.height * img.height
-          })
-        };
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
+  const handleExportWorksheetPdf = (sheets: ComposedSheet[]) => exportPdf(
+    sheets.map(sheet => sheet.image),
+    `cleanscan-worksheet-${composerOpts.paperSize.toLowerCase()}-${sheets.length}p-${composerOpts.dpi}dpi.pdf`,
+    composerOpts.headerTitle || 'CleanScan Mistake Worksheet',
+    composerOpts.paperSize
+  );
 
-    if (problems.length === 0) return;
-    const sheets = composeA4Worksheets(problems, composerOpts);
-    const pdfInputs: PdfPageInput[] = [];
-    for (const s of sheets) {
-      const jpegBytes = await rgbaToEncodedBytes(s.image, 'image/jpeg', 0.92);
-      pdfInputs.push({
-        kind: 'jpeg',
-        width: s.image.width,
-        height: s.image.height,
-        jpegBytes
+  const handleExportWorksheetPng = async (sheet: ComposedSheet) => {
+    const pngBytes = await rgbaToEncodedBytes(sheet.image, 'image/png');
+    const file = `cleanscan-worksheet-p${sheet.pageNumber}-${composerOpts.dpi}dpi.png`;
+    triggerDownload(pngBytes, file, 'image/png');
+    notify(t.exportedToast.replace('{name}', file));
+  };
+
+  const applyToAll = () => runBatch(async () => {
+    if (!activePage) return;
+    const updates = new Map<string, DocumentPage>();
+    for (const [index, page] of pages.entries()) {
+      await showProgress(index + 1, pages.length);
+      if (page.id === activePage.id) continue;
+      const res = runScanPipeline(page.rawImage, {
+        ...activePage.options, quad: page.appliedQuad, aspectPreset: page.aspectPreset,
+        brushStrokes: page.brushHistory.strokes
+      });
+      updates.set(page.id, {
+        ...page, options: { ...activePage.options }, activePreset: activePage.activePreset,
+        unwarpedOriginal: res.unwarpedOriginal, cleanedImage: res.image, stats: res.stats,
+        thumbUrl: rgbaToThumbnailUrl(res.image, 200)
       });
     }
-    const pdfBytes = buildMultiPagePdf(pdfInputs, {
-      title: composerOpts.headerTitle || 'CleanScan Mistake Worksheet',
-      paperSize: composerOpts.paperSize
-    });
-    const fname = `cleanscan-worksheet-${composerOpts.paperSize.toLowerCase()}-${sheets.length}p-${composerOpts.dpi}dpi.pdf`;
-    triggerDownload(pdfBytes, fname, 'application/pdf');
-    notify(t.exportedToast.replace('{name}', fname));
-  }, [pages, crops, composerOpts, notify, t.exportedToast]);
-
-  const handleExportWorksheetPng = useCallback(
-    async (sheetIdx: number) => {
-      const map: Record<string, RGBAImage> = {};
-      for (const p of pages) map[p.id] = p.cleanedImage;
-      const problems = crops
-        .map((c) => {
-          const img = map[c.pageId];
-          if (!img) return null;
-          return {
-            id: c.id,
-            image: cropImage(img, {
-              x: c.x * img.width,
-              y: c.y * img.height,
-              width: c.width * img.width,
-              height: c.height * img.height
-            })
-          };
-        })
-        .filter((x): x is NonNullable<typeof x> => x !== null);
-
-      const sheets = composeA4Worksheets(problems, composerOpts);
-      const target = sheets[sheetIdx];
-      if (!target) return;
-      const pngBytes = await rgbaToEncodedBytes(target.image, 'image/png');
-      const fname = `cleanscan-worksheet-p${sheetIdx + 1}-${composerOpts.dpi}dpi.png`;
-      triggerDownload(pngBytes, fname, 'image/png');
-      notify(t.exportedToast.replace('{name}', fname));
-    },
-    [pages, crops, composerOpts, notify, t.exportedToast]
-  );
+    setPages(prev => prev.map(page => updates.get(page.id) ?? page));
+    notify(t.batchAppliedToast);
+  });
 
   // Comprehensive Keyboard Shortcuts
   useEffect(() => {
@@ -843,7 +839,7 @@ export const App: React.FC = () => {
       el instanceof HTMLSelectElement;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target)) return;
+      if (batchBusy.current || isTypingTarget(e.target)) return;
 
       if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
         e.preventDefault();
@@ -939,7 +935,15 @@ export const App: React.FC = () => {
   }, [activePage]);
 
   return (
-    <div className="studio-shell">
+    <div className="studio-shell" aria-busy={Boolean(progress)}
+      onDragOver={event => {
+        if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+      }}
+      onDrop={event => {
+        if (!event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        void droppedFiles(event.dataTransfer).then(files => handleUploadFiles(files, true)).catch(() => notify(t.importFailed));
+      }}>
       {webviewInfo.isInApp && !webviewDismissed && (
         <WebViewGuardBanner
           t={t}
@@ -1086,7 +1090,7 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="primary-cta"
-            disabled={pages.length === 0}
+            disabled={pages.length === 0 || Boolean(progress)}
             onClick={() => void handleExportAllPdf()}
             data-testid="top-export-pdf-btn"
           >
@@ -1153,12 +1157,7 @@ export const App: React.FC = () => {
           onMovePage={(id, dir) => {
             setPages((prev) => {
               const idx = prev.findIndex((p) => p.id === id);
-              const nextIdx = idx + dir;
-              if (idx < 0 || nextIdx < 0 || nextIdx >= prev.length) return prev;
-              const copy = [...prev];
-              const [item] = copy.splice(idx, 1);
-              copy.splice(nextIdx, 0, item);
-              return copy;
+              return movePage(prev, idx, idx + dir);
             });
           }}
           onRotatePage={(id) => {
@@ -1195,58 +1194,15 @@ export const App: React.FC = () => {
             setActivePageId(dupId);
           }}
           onDeletePage={(id) => {
-            setPages((prev) => {
-              const next = prev.filter((p) => p.id !== id);
-              if (activePageId === id) {
-                setActivePageId(next[0]?.id ?? null);
-              }
-              return next;
-            });
+            if (activePageId === id) setActivePageId(pages.find(p => p.id !== id)?.id ?? null);
+            setPages(prev => prev.filter(p => p.id !== id));
             setCrops((prev) => prev.filter((c) => c.pageId !== id));
           }}
-          onSyncSettingsAll={() => {
-            if (!activePage) return;
-            const templateOpts = { ...activePage.options };
-            const templatePreset = activePage.activePreset;
-            setPages((prev) =>
-              prev.map((p) => {
-                if (p.id === activePage.id) return p;
-                const res = runScanPipeline(p.rawImage, {
-                  ...templateOpts,
-                  quad: p.appliedQuad,
-                  aspectPreset: p.aspectPreset,
-                  brushStrokes: p.brushHistory.strokes
-                });
-                return {
-                  ...p,
-                  options: { ...templateOpts },
-                  activePreset: templatePreset,
-                  unwarpedOriginal: res.unwarpedOriginal,
-                  cleanedImage: res.image,
-                  stats: res.stats,
-                  thumbUrl: rgbaToThumbnailUrl(res.image, 200)
-                };
-              })
-            );
-            notify(t.batchAppliedToast);
-          }}
+          onSyncSettingsAll={() => void applyToAll()}
         />
 
         {/* Center Archival Lightbox Stage */}
-        <section
-          className="stage-column"
-          onDragOver={(e) => {
-            if (e.dataTransfer.types.includes('Files')) {
-              e.preventDefault();
-            }
-          }}
-          onDrop={(e) => {
-            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-              e.preventDefault();
-              void handleUploadFiles(e.dataTransfer.files);
-            }
-          }}
-        >
+        <section className="stage-column">
           {pdfImportProgress && (
             <div className="stage-pdf-banner">
               <span>
@@ -1405,8 +1361,8 @@ export const App: React.FC = () => {
                   { id: `auto-3-${Date.now()}`, pageId: pid, x: 0.06, y: 0.655, width: 0.88, height: 0.22 }
                 ]);
               }}
-              onExportWorksheetPdf={() => void handleExportWorksheetPdf()}
-              onExportWorksheetPng={(idx) => void handleExportWorksheetPng(idx)}
+              onExportWorksheetPdf={sheets => void handleExportWorksheetPdf(sheets)}
+              onExportWorksheetPng={sheet => void handleExportWorksheetPng(sheet)}
             />
           )}
 
@@ -1572,6 +1528,12 @@ export const App: React.FC = () => {
         />
       )}
 
+      {progress && (
+        <div className="batch-progress" role="status">
+          <span>{t.localBatch} · {progress.current} / {progress.total}</span>
+          <progress max={progress.total} value={progress.current} aria-label={t.localBatch} />
+        </div>
+      )}
       {toast && <div className="toast-pill">{toast}</div>}
     </div>
   );

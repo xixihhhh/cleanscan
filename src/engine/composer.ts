@@ -2,7 +2,7 @@ import { RGBAImage, Rect, createSolidImage } from './types.js';
 
 export type PaperSizePreset = 'A4' | 'B5' | '16K';
 export type AnswerSpaceRatio = 0 | 0.3 | 0.5;
-export type AnswerSpaceStyle = 'lined' | 'blank';
+export type AnswerSpaceStyle = 'ruled' | 'dot-grid' | 'blank' | 'lined';
 
 export interface PaperDimensionsMm {
   widthMm: number;
@@ -36,8 +36,10 @@ export interface ComposeA4Options {
   answerSpaceMm?: number;
   /** Optional proportional blank/lined workspace below each question: 0 (0%), 0.3 (30%), or 0.5 (50%) */
   answerSpaceRatio?: AnswerSpaceRatio;
-  /** Style of the answer workspace below each problem: 'lined' ruled lines or 'blank' scratchpad */
+  /** 'lined' retains the legacy 7.5 mm ruling. */
   answerSpaceStyle?: AnswerSpaceStyle;
+  /** Physical pitch, between 2 and 12 mm. Defaults to 5 mm for dots and 8 mm for rules. */
+  answerSpacingMm?: number;
   /** Render printable Exam Sheet Header Bar (NAME / DATE / SCORE fields) on page 1 */
   showHeaderBar?: boolean;
   /** Show subtle archival numbered badge (01, 02, ...) */
@@ -286,7 +288,11 @@ export function composeA4Worksheets(
   const marginMm = options.marginMm ?? (paperSize === 'A4' ? 14 : 12);
   const answerSpaceMm = options.answerSpaceMm ?? 16;
   const answerSpaceRatio = options.answerSpaceRatio;
-  const answerSpaceStyle: AnswerSpaceStyle = options.answerSpaceStyle ?? 'lined';
+  const answerSpaceStyle: AnswerSpaceStyle = options.answerSpaceStyle ?? 'ruled';
+  const spacing = options.answerSpacingMm ?? (answerSpaceStyle === 'dot-grid' ? 5 : answerSpaceStyle === 'lined' ? 7.5 : 8);
+  if (!Number.isFinite(spacing) || spacing < 2 || spacing > 12) {
+    throw new RangeError('Answer spacing must be between 2 and 12 mm.');
+  }
   const showHeaderBar = options.showHeaderBar ?? false;
   const showNumbers = options.showNumbers ?? true;
   const headerTitle = options.headerTitle ?? 'CLEANSCAN WORKSHEET';
@@ -349,7 +355,10 @@ export function composeA4Worksheets(
     // Compute answer workspace height below this problem
     let answerBoxH = 0;
     let trailingGap = defaultAnswerGap;
-    if (answerSpaceRatio !== undefined) {
+    if (answerSpaceRatio === undefined && options.answerSpaceStyle && answerSpaceMm > 0) {
+      answerBoxH = defaultAnswerGap;
+      trailingGap = minInterItemGap;
+    } else if (answerSpaceRatio !== undefined) {
       if (answerSpaceRatio > 0) {
         const minBoxMm = answerSpaceRatio >= 0.5 ? 24 : 16;
         answerBoxH = Math.max(
@@ -369,7 +378,7 @@ export function composeA4Worksheets(
         answerSpaceRatio !== undefined && answerSpaceRatio > 0
           ? 1 + answerSpaceRatio
           : 1;
-      const maxImgH = Math.max(24, Math.floor(availH / ratioReserve));
+      const maxImgH = Math.max(24, Math.floor((availH - (answerSpaceRatio === undefined ? answerBoxH : 0)) / ratioReserve));
       if (targetH > maxImgH) {
         const hScale = maxImgH / targetH;
         targetW = Math.max(16, Math.round(targetW * hScale));
@@ -565,10 +574,24 @@ export function composeA4Worksheets(
           height: ansH
         };
 
-        if (answerSpaceStyle === 'lined') {
-          const lineStep = Math.max(Math.round(7.5 * pxPerMm), 18);
-          for (let ly = ansTop + lineStep; ly <= ansTop + ansH; ly += lineStep) {
-            drawFilledRect(sheet, item.x, ly, colW, ruleThickness, 222, 219, 212);
+        if (answerSpaceStyle !== 'blank') {
+          const step = spacing * pxPerMm;
+          const dots = answerSpaceStyle === 'dot-grid';
+          const size = dots ? ruleThickness * 2 : ruleThickness;
+          const ink: [number, number, number] = answerSpaceStyle === 'lined' ? [222, 219, 212] : [214, 211, 205];
+          // Calculate each coordinate from the physical origin, avoiding cumulative rounding drift.
+          for (let row = 0; ; row++) {
+            const y = ansTop + Math.round((row + 0.5) * step);
+            if (y + size > ansTop + ansH) break;
+            if (dots) {
+              for (let col = 0; ; col++) {
+                const x = item.x + Math.round((col + 0.5) * step);
+                if (x + size > item.x + colW) break;
+                drawFilledRect(sheet, x, y, size, size, ...ink);
+              }
+            } else {
+              drawFilledRect(sheet, item.x, y, colW, size, ...ink);
+            }
           }
         } else {
           // Blank workspace: subtle archival corner ticks framing the scratchpad cleanly

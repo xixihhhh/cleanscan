@@ -66,18 +66,18 @@ No fake CSS filters. Every stage operates directly on raw `Uint8ClampedArray` RG
 | **`src/engine/quad-detect.ts`** | Multi-channel 3×3 Sobel gradient edge map + convex hull + exact $O(k^2)$ max-area inscribed quadrilateral corner finder + edge-normal support scoring | 1-click **Auto-Detect Corners** locates skewed document sheets on dark, wooden, or isoluminant colored desks with live confidence readout |
 | **`src/engine/brush-history.ts`** | Immutable Undo/Redo stroke stack (`Erase Mark` & `Protect Seal/Text`) | Real interactive manual canvas retouching with `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` and live brush radius preview |
 | **`src/engine/perspective.ts`** | Exact 3×3 planar homography solver via partial-pivoting Gaussian elimination + bilinear backward pixel warp | Flattens skewed photos into razor-straight `Auto`, `A4 Portrait`, `A4 Landscape`, or `US Letter` documents |
-| **`src/engine/composer.ts`** | Multi-crop 2D flow composer with embedded pure-TS 5×7 archival bitmap renderer | Lays out selected mistake regions with `A4 / B5 / 16K` paper presets, `0% / 30% / 50%` lined or blank answer space, `NAME / DATE / SCORE` header bar & `01 / 02 / 03` badges |
-| **`src/engine/pdf.ts`** | Pure-JS zero-dependency `%PDF-1.4` binary generator (`/DCTDecode` JPEG & lossless `/DeviceRGB`, exact `xref` offsets) | Exports watermark-free multi-page PDFs sized to exact `A4` (`595.28 × 841.89 pt`), `B5` (`498.90 × 708.66 pt`), or `16K` (`524.41 × 737.01 pt`) |
+| **`src/engine/composer.ts`** | Multi-crop 2D flow composer with embedded pure-TS 5×7 archival bitmap renderer | Lays out selected mistake regions with `A4 / B5 / 16K` paper presets, `0% / 30% / 50%` dot-grid, ruled or blank answer space, `NAME / DATE / SCORE` header bar & `01 / 02 / 03` badges |
+| **`src/engine/pdf.ts`** | Pure-JS `%PDF-1.4` writer with local Flate compression (`/DCTDecode` JPEG & lossless `/DeviceRGB`, exact `xref` offsets) | Exports watermark-free multi-page PDFs sized to exact `A4` (`595.28 × 841.89 pt`), `B5` (`498.90 × 708.66 pt`), or `16K` (`524.41 × 737.01 pt`) |
 | **`src/engine/zip-export.ts`** | Zero-dependency PKZIP 2.0 packager (STORE + pure-TS RFC 1951 DEFLATE, CRC-32, UTF-8) + side-by-side comparison card renderer | Packages all cleaned pages (`01_page.png` / `.jpg`) plus optional Before/After comparison cards into 1 print-shop-ready `.zip` archive |
 | **`src/engine/heic.ts`** | Lazy-loaded local `libheif-js` WASM decoder (split chunk, zero external CDN) | Decodes iPhone AirDrop `.HEIC` / `.HEIF` exam & contract photos 100% locally in browser RAM |
 | **`src/engine/pdf-import.ts`** | Locally bundled `pdfjs-dist` Web Worker (zero external CDN, precached in `sw.js`) + 2× high-DPI white-backdrop page rasterizer | Drop any multi-page scanned exam booklet or contract `.pdf` directly into the Document Queue for full-booklet handwriting erasure & clean PDF re-export |
 
 ---
 
-## Desktop & Mobile Web Studio Features (v0.4.0)
+## Desktop & Mobile Web Studio Features (v0.5.0)
 
 - **Pure-Local Batch ZIP Export (Print-Shop Ready)**: Export every cleaned page in one click as a `.zip` archive (`01_page.png` / `.jpg` with UTF-8 filenames and optional side-by-side Before/After comparison card PNGs) directly from the toolbar, inspector, or CLI (`--zip <out.zip> --compare-card`).
-- **Re-Practice Exam Sheet Mode**: In the Mistake/Exam Composer, choose **`A4` / `B5` / `16K`** paper presets, add **`0% / 30% / 50%`** **Lined** or **Blank** answer workspace beneath each question, and enable the printable **`NAME / DATE / SCORE`** exam header bar — reflected live in preview and exported PDFs.
+- **Re-Practice Exam Sheet Mode**: In the Mistake/Exam Composer, choose **`A4` / `B5` / `16K`** paper presets, add **`0% / 30% / 50%`** **Dot grid**, **Ruled** or **Blank** answer workspace beneath each question, and enable the printable **`NAME / DATE / SCORE`** exam header bar — reflected live in preview and exported PDFs.
 - **iPhone `.HEIC` WASM + Multi-Page `.pdf` Input (100% Offline Local)**: Drop AirDrop iPhone `.HEIC`/`.HEIF` photos (lazy-loaded local `libheif-js` WASM chunk) or multi-page scanned `.pdf` booklets (locally bundled `pdfjs-dist` worker at **2× scale**, precached in `sw.js`) directly into the queue — zero external CDN.
 - **In-App WebView Guard & OS File Handling**: Automatically detects WeChat / XHS / QQ / Weibo / Lark embedded browsers with a 1-click Copy Link guide, registers PWA `file_handlers` via `window.launchQueue`, and supports notched mobile safe areas (`viewport-fit=cover`).
 - The network panel counts cross-origin resources observed by the browser. It cannot measure upload bytes. Files are processed locally.
@@ -93,27 +93,39 @@ No fake CSS filters. Every stage operates directly on raw `Uint8ClampedArray` RG
 
 ---
 
+## Booklets and answer templates
+
+Drop a folder or select **Choose a folder**. CleanScan walks subfolders in natural order, so page 2 comes before page 10. The first import removes the two welcome examples. Drag thumbnails, press **Alt + ↑/↓** on a focused page, or use the arrow buttons. **Delete** removes the focused page from the queue. Choose a preset, sync all pages, and export one A4 PDF. The PDF embeds the cleaned pixels losslessly. The browser fits large photo imports to a 2200 px long edge.
+
+For worksheets choose blank, a 5 mm dot grid or 8 mm rules. Change the pitch from 2 to 12 mm. The preview, PNG and PDF use the same page images at 150 or 300 DPI.
+
+```sh
+# Reorder a folder containing three PNG/JPEG pages
+cleanscan scan ./exam --order 3,1,2 --preset exam --pdf exam.pdf -o ./clean
+cleanscan compose ./questions --answer-style dot-grid --answer-spacing 6 --answer-space 50 --dpi 300 --png-dir ./sheets -o practice.pdf
+```
+
 ## CLI & Local Server
 
 Run directly with Node.js `>= 20` directly from the GitHub Release tarball (zero setup, no npm registry required):
 
 ```bash
 # Run built-in realistic demo (generates before/after PNGs + 2-page A4 PDF + optional ZIP)
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf --zip ./demo-out/demo.zip
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf --zip ./demo-out/demo.zip
 
 # Batch-clean a folder of shadowed exam sheets into a blank A4 PDF + print-shop ZIP with comparison cards
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan scan ./raw-exams -o ./clean-exams --preset exam --pdf blank-exam.pdf --zip cleaned-pages.zip --compare-card
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan scan ./raw-exams -o ./clean-exams --preset exam --pdf blank-exam.pdf --zip cleaned-pages.zip --compare-card
 
 # Clean photographed contracts while protecting red official seals & auto-unwarping
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan scan ./contracts -o ./clean-contracts \
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan scan ./contracts -o ./clean-contracts \
   --preset contract --protect-seal --auto-unwarp --pdf archive.pdf
 
 # Compose cropped mistake screenshots onto a B5 / 16K / A4 re-practice exam sheet with 30% lined answer space & header bar
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan compose q1.png q2.png q3.png -o practice-b5.pdf \
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan compose q1.png q2.png q3.png -o practice-b5.pdf \
   --paper B5 --dpi 300 --columns 1 --answer-space 30 --answer-style lined --header-bar --title "MATH REVIEW"
 
 # Self-host the 100% offline Web Studio locally on 127.0.0.1
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan serve --port 4173
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan serve --port 4173
 ```
 
 ### Using Studio Recipes in CLI
@@ -121,7 +133,7 @@ npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/
 Export `cleanscan-recipe.json` from the Web Studio inspector and replay the exact same deterministic pixel pipeline across hundreds of files:
 
 ```bash
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan scan ./folder -o ./out --config ./cleanscan-recipe.json --pdf batch.pdf --zip batch.zip --json
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan scan ./folder -o ./out --config ./cleanscan-recipe.json --pdf batch.pdf --zip batch.zip --json
 ```
 
 ---

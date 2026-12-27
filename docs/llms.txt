@@ -2,17 +2,19 @@
 
 > 100% local-first, offline-installable PWA document scanner & handwriting eraser — import multi-page scanned PDFs, iPhone HEIC photos, or images, erase exam ink & phone shadows, auto-detect document corners with Sobel contour vision, preserve crimson official seals, compose A4/B5/16K re-practice exam sheets, and export watermark-free PDFs or print-ready batch ZIP bundles with zero cloud upload.
 
+Import complete folders, drag pages or use Alt+Arrow to reorder, and export lossless A4 booklets. CLI scan accepts --order 3,1,2. Compose worksheets with --answer-style dot-grid --answer-spacing 5.
+
 ## Links
 - Live Offline PWA Studio: https://xixihhhh.github.io/cleanscan/
 - Source Repository: https://github.com/xixihhhh/cleanscan
 - Releases & Offline Standalone ZIP / CLI Tarball: https://github.com/xixihhhh/cleanscan/releases
-- Release Tarball (Zero-404 npx): https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz
+- Release Tarball (Zero-404 npx): https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz
 - Chinese Documentation: https://github.com/xixihhhh/cleanscan/blob/main/README.zh-CN.md
 
-## Core Capabilities (v0.4.0)
+## Core Capabilities (v0.5.0)
 - The network panel counts cross-origin resources observed by the browser. It cannot measure upload bytes. Files are processed locally.
 - **Pure-Local Batch ZIP Export (`src/engine/zip-export.ts`)**: Zero-dependency ZIP packager (STORE/DEFLATE + IEEE 802.3 CRC-32 + UTF-8 filenames) exporting all cleaned pages (`01_page.png` / `.jpg`) plus optional side-by-side Before/After comparison cards straight to print shops or Word/WPS — in both Web Studio and CLI (`--zip <out.zip> --compare-card`).
-- **Re-Practice Exam Sheet Mode (错题重练卷增强)**: Mistake/Exam Composer supports **Blank Answer Space (`0% / 30% / 50%`, lined or blank)** below each question, **Exam Header Bar (`NAME / DATE / SCORE`)**, and physical paper size presets (**`A4 / B5 / 16K`**) reflected live in preview, exported PNGs, and multi-page PDFs.
+- **Re-Practice Exam Sheet Mode (错题重练卷增强)**: Mistake/Exam Composer supports **Blank Answer Space (`0% / 30% / 50%`, dot-grid, ruled or blank)** below each question, **Exam Header Bar (`NAME / DATE / SCORE`)**, and physical paper size presets (**`A4 / B5 / 16K`**) reflected live in preview, exported PNGs, and multi-page PDFs.
 - **Lazy-Loaded Local iPhone `.HEIC`/`.HEIF` WASM Decoding & Multi-Page `.pdf` Input**: Decode AirDrop iPhone HEIC photos via lazy-loaded `libheif-js` chunk and rasterize multi-page `.pdf` booklets locally at 2× scale via bundled `pdfjs-dist` worker (zero external CDN, precached in `sw.js`).
 - **In-App WebView Guard, PWA File Handlers & iPhone Safe-Area Support**: Guides WeChat/XHS/QQ/Weibo/Lark WebView users to open in system browser, registers OS `file_handlers` via `window.launchQueue`, and supports notched mobile safe areas (`viewport-fit=cover`).
 - **Handwriting Separation & Red Seal Protection**: Independently erases blue ballpoint/gel pen, red teacher grading marks, and light graphite pencil while preserving dark black print and automatically protecting circular/oval official crimson seals.
@@ -21,11 +23,11 @@
 
 ## CLI Quickstart (Zero-404 Release Tarball)
 ```bash
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf --zip ./demo-out/demo.zip
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan scan ./raw-exams -o ./clean-exams --preset exam --auto-unwarp --pdf blank-exam.pdf --zip cleaned.zip --compare-card
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan scan ./contracts -o ./clean-contracts --preset contract --protect-seal --pdf archive.pdf
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan compose q1.png q2.png -o practice.pdf --paper B5 --dpi 300 --columns 1 --answer-space 30 --answer-style lined --header-bar
-npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan serve --port 4173
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan demo -o ./demo-out --pdf ./demo-out/demo.pdf --zip ./demo-out/demo.zip
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan scan ./raw-exams -o ./clean-exams --preset exam --auto-unwarp --pdf blank-exam.pdf --zip cleaned.zip --compare-card
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan scan ./contracts -o ./clean-contracts --preset contract --protect-seal --pdf archive.pdf
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan compose q1.png q2.png -o practice.pdf --paper B5 --dpi 300 --columns 1 --answer-space 30 --answer-style lined --header-bar
+npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan serve --port 4173
 ```
 
 ## License

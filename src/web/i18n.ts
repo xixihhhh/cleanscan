@@ -51,6 +51,10 @@ export interface Translations {
   pagesHeading: string;
   dropOrUpload: string;
   dropHint: string;
+  openFolder: string;
+  reorderHint: string;
+  localBatch: string;
+  importFailed: string;
   pasteHint: string;
   pdfImportingLabel: string;
   pdfImportedToast: string;
@@ -133,6 +137,8 @@ export interface Translations {
   composerAnswerGap: string;
   composerAnswerLined: string;
   composerAnswerBlank: string;
+  composerDots: string;
+  composerSpacing: string;
   composerHeaderBar: string;
   composerShowNumbers: string;
   composerExportPdf: string;
@@ -218,7 +224,7 @@ export const DICTIONARY: Record<Locale, Translations> = {
     pwaGuideSafariTitle: 'Safari (macOS / iOS)',
     pwaGuideSafariDesc: 'macOS 点击「文件 → 添加到程序坞」；iOS 点击底部分享按钮选择「添加到主屏幕」。',
     pwaGuideZipTitle: '无网机房 / 本地 CLI',
-    pwaGuideZipDesc: '也可以运行 npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan serve 或下载 Release 离线压缩包在局域网永久使用。',
+    pwaGuideZipDesc: '也可以运行 npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan serve 或下载 Release 离线压缩包在局域网永久使用。',
     pwaInstalledToast: 'CleanScan 已成功安装为本地离线应用',
     modeCompare: '去手写对照',
     modeCompareShort: '去手写对照',
@@ -242,7 +248,11 @@ export const DICTIONARY: Record<Locale, Translations> = {
     langToggle: 'EN',
     pagesHeading: '文档队列',
     dropOrUpload: '拖入图片 / HEIC / PDF 或点击添加',
-    dropHint: '支持 PNG / JPG / WebP / iPhone HEIC 与多页 PDF 本地导入',
+    dropHint: '支持文件夹、PNG、JPG、WebP、HEIC 和 PDF',
+    openFolder: '选择文件夹',
+    reorderHint: '拖动排序，或按 Alt + ↑ ↓',
+    localBatch: '正在处理',
+    importFailed: '没有读到可用的图片或 PDF，请检查文件。',
     pasteHint: '也支持 Ctrl/Cmd + V 直接粘贴截图',
     pdfImportingLabel: '正在本地解析 PDF · 第 {cur} / {total} 页',
     pdfImportedToast: '已本地解析 PDF 共 {n} 页（2× 高清）',
@@ -321,6 +331,8 @@ export const DICTIONARY: Record<Locale, Translations> = {
     composerAnswerGap: '下方留白答题区',
     composerAnswerLined: '横线',
     composerAnswerBlank: '空白',
+    composerDots: '点阵',
+    composerSpacing: '间距',
     composerHeaderBar: '试卷抬眉 (姓名/日期/得分)',
     composerShowNumbers: '题号角标',
     composerExportPdf: '导出重练卷 PDF',
@@ -402,7 +414,7 @@ export const DICTIONARY: Record<Locale, Translations> = {
     pwaGuideSafariTitle: 'Safari (macOS / iOS)',
     pwaGuideSafariDesc: 'On macOS choose File → Add to Dock; on iOS tap Share → Add to Home Screen.',
     pwaGuideZipTitle: 'Air-Gapped Local Server / CLI',
-    pwaGuideZipDesc: 'Run "npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.4.0/cleanscan-cli-v0.4.0.tgz cleanscan serve" or unzip the standalone offline archive from GitHub Releases.',
+    pwaGuideZipDesc: 'Run "npx -y --package https://github.com/xixihhhh/cleanscan/releases/download/v0.5.0/cleanscan-cli-v0.5.0.tgz cleanscan serve" or unzip the standalone offline archive from GitHub Releases.',
     pwaInstalledToast: 'CleanScan installed as an offline desktop app',
     modeCompare: 'Handwriting & Split',
     modeCompareShort: 'Erase & Split',
@@ -426,7 +438,11 @@ export const DICTIONARY: Record<Locale, Translations> = {
     langToggle: '中文',
     pagesHeading: 'Document Queue',
     dropOrUpload: 'Drop or add images / HEIC / PDF',
-    dropHint: 'Batch PNG / JPG / WebP / iPhone HEIC & multi-page PDF',
+    dropHint: 'Folders, PNG, JPG, WebP, HEIC and PDF',
+    openFolder: 'Choose a folder',
+    reorderHint: 'Drag to reorder or use Alt + ↑ ↓',
+    localBatch: 'Processing',
+    importFailed: 'No readable images or PDFs found. Check the files and try again.',
     pasteHint: 'Or press Ctrl/Cmd + V to paste',
     pdfImportingLabel: 'Rasterizing PDF locally · Page {cur} / {total}',
     pdfImportedToast: 'Imported {n} PDF page(s) locally at 2× scale',
@@ -502,9 +518,11 @@ export const DICTIONARY: Record<Locale, Translations> = {
     composerCol2: '2 Columns',
     composerDpi: 'Export DPI',
     composerPaperSize: 'Paper Size',
-    composerAnswerGap: 'Blank Answer Space',
-    composerAnswerLined: 'Lined',
+    composerAnswerGap: 'Answer space',
+    composerAnswerLined: 'Ruled',
     composerAnswerBlank: 'Blank',
+    composerDots: 'Dot grid',
+    composerSpacing: 'Spacing',
     composerHeaderBar: 'Exam Header (Name/Date/Score)',
     composerShowNumbers: 'Numbers',
     composerExportPdf: 'Export Sheet PDF',

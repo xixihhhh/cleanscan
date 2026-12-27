@@ -1,6 +1,6 @@
 {
   "name": "cleanscan",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "100% local-first offline document scanner — erase exam handwriting, flatten shadowed contracts, and preserve red official seals. Zero cloud upload, zero watermark.",
   "type": "module",
   "license": "MIT",
@@ -55,6 +55,7 @@
     "screenshots": "node scripts/capture-screenshots.mjs"
   },
   "dependencies": {
+    "fflate": "0.8.4",
     "jpeg-js": "^0.4.4",
     "pngjs": "^7.0.0"
   },
