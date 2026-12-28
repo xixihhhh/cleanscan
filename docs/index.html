@@ -6,7 +6,7 @@
     <title>CleanScan 净扫台 — Offline Document Scanner &amp; Handwriting Eraser</title>
     <meta
       name="description"
-      content="100% local-first offline PWA document scanner — erase exam handwriting, auto-detect document corners with Sobel contour vision, flatten shadowed contracts, and preserve red official seals with zero cloud upload."
+      content="CleanScan 净扫台在本地去除试卷红笔和蓝笔手写批注，重排扫描页，制作点阵或横线答题纸。Scan folders offline and export cleaned pages as a lossless PDF booklet."
     />
     <meta name="theme-color" content="#0C0C0E" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -31,7 +31,7 @@
     />
     <meta
       property="og:description"
-      content="Erase exam handwriting, remove phone shadows, auto-detect 4-corner document edges, and protect crimson official seals — 100% in local browser RAM with zero cloud upload."
+      content="CleanScan 净扫台在本地去除试卷红笔和蓝笔手写批注，重排扫描页，制作点阵或横线答题纸。Scan folders offline and export cleaned pages as a lossless PDF booklet."
     />
     <meta
       property="og:image"
@@ -48,7 +48,7 @@
     />
     <meta
       name="twitter:description"
-      content="100% local-first offline PWA document scanner &amp; handwriting eraser with Sobel auto-corner detection, manual retouch brushes, and red official seal protection."
+      content="CleanScan 净扫台在本地去除试卷红笔和蓝笔手写批注，重排扫描页，制作点阵或横线答题纸。Scan folders offline and export cleaned pages as a lossless PDF booklet."
     />
     <meta
       name="twitter:image"
@@ -69,26 +69,200 @@
         "codeRepository": "https://github.com/xixihhhh/cleanscan",
         "license": "https://opensource.org/licenses/MIT",
         "image": "https://xixihhhh.github.io/cleanscan/assets/social-preview.png",
-        "description": "100% local-first offline PWA document scanner — erase exam handwriting, remove phone shadows, auto-detect document corners with Sobel contour vision, preserve red official seals, compose A4/B5/16K re-practice exam sheets, and export watermark-free PDFs or print-ready ZIP bundles.",
+        "description": "CleanScan 净扫台在本地去除试卷红笔和蓝笔手写批注，重排扫描页，制作点阵或横线答题纸。Scan folders offline and export cleaned pages as a lossless PDF booklet.",
         "offers": {
           "@type": "Offer",
           "price": "0",
           "priceCurrency": "USD"
         },
         "featureList": [
-          "100% offline installable PWA with browser resource request counts & In-App WebView guard",
-          "Pure-local Batch ZIP export (zero-dependency STORE/DEFLATE + CRC-32 + UTF-8) with optional Before/After comparison cards",
-          "Re-Practice Exam Sheet Mode: A4 / B5 / 16K paper presets, 0%/30%/50% lined or blank answer workspace, and Name/Date/Score header bar",
-          "Pure-local lazy-loaded iPhone HEIC/HEIF WASM decoding & multi-page local PDF input via bundled pdf.js worker",
-          "Automatic Sobel contour 4-corner document quad detector & manual Erase/Protect retouch brushes with Undo/Redo",
-          "Automatic crimson official seal protection & responsive 390px mobile studio UX with safe-area support"
+          "Red and blue pen removal with manual erase and protect brushes",
+          "Folder import, natural sorting and page reordering for a lossless PDF of processed pages",
+          "Blank, dot-grid and ruled answer sheets with adjustable spacing",
+          "Local PDF and HEIC import, perspective correction and red seal protection",
+          "Offline scanning and export after the PWA finishes caching"
+        ],
+        "inLanguage": [
+          "zh-CN",
+          "en"
         ]
       }
     </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "inLanguage": "zh-CN",
+            "name": "怎样去掉红笔和蓝笔，又保留题目？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "选择试卷预设，分别打开红笔和蓝笔擦除。拖动对照帘，放大检查题号、小数点和彩色插图。同色笔迹和印刷内容可能一起被擦掉，请人工核对，用保护笔刷标出要保留的部分，再手动擦除残留。"
+            }
+          },
+          {
+            "@type": "Question",
+            "inLanguage": "zh-CN",
+            "name": "怎样把文件夹里的照片排成小册子？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "导入文件夹后，子目录中的页面按文件名自然排序，第 2 页排在第 10 页前。拖动缩略图或用上下按钮重排，检查四角和阴影后再批量套用预设。整本 A4 PDF 无损保存处理后的像素。浏览器导入大图时会把长边限制到 2200 像素，请另存原件。"
+            }
+          },
+          {
+            "@type": "Question",
+            "inLanguage": "zh-CN",
+            "name": "可以给错题加点阵或横线答题纸吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "框选要重练的题目，选择答题区的留白比例，切换空白、点阵或横线。点阵默认间距 5 毫米，横线默认 8 毫米，可在 2 到 12 毫米间调整。用 150 或 300 DPI 预览拼版，再导出 PNG 或 PDF。"
+            }
+          },
+          {
+            "@type": "Question",
+            "inLanguage": "zh-CN",
+            "name": "离线 PWA 和命令行工具要分别安装吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "首次联网打开网页并等缓存完成，保留站点数据后即可离线扫描和导出。图片留在本机。使用 CLI 还需安装 Node.js 20 或以上版本，以及 fflate、jpeg-js 和 pngjs 等依赖。断网前先完成安装，再调用本地的 cleanscan 命令。"
+            }
+          },
+          {
+            "@type": "Question",
+            "inLanguage": "en",
+            "name": "How do I remove pen marks without losing a question?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Use the exam preset and switch red and blue pen removal on separately. Drag the comparison slider over decimals and diagrams. Handwriting and print in the same ink can disappear together. Check each page by eye, protect important marks and brush away any remaining notes."
+            }
+          },
+          {
+            "@type": "Question",
+            "inLanguage": "en",
+            "name": "Can I reorder a folder of scans and keep the pages sharp?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Import the folder, including subfolders. Page 2 sorts before page 10. Move thumbnails into reading order, check page corners and shadows, then apply the preset across the batch. The A4 booklet PDF encodes the processed pixels losslessly. Large images are resized to a 2200-pixel long edge on import, so keep the originals."
+            }
+          },
+          {
+            "@type": "Question",
+            "inLanguage": "en",
+            "name": "How do I make a ruled or dot-grid answer sheet?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Select questions and set aside space below each one. Choose blank paper, a 5 mm dot grid or 8 mm ruled lines. Adjust spacing from 2 to 12 mm and preview at 150 or 300 DPI before exporting a PNG or PDF."
+            }
+          },
+          {
+            "@type": "Question",
+            "inLanguage": "en",
+            "name": "What needs to be installed before going offline?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Open the PWA online once and let it finish caching. Scanning and export work locally while that cache remains. For the separate CLI, install Node.js 20 or later and the fflate, jpeg-js and pngjs dependencies before disconnecting. Then run the installed cleanscan command."
+            }
+          }
+        ]
+      }
+    </script>
+    <style>
+      /* React replaces this guide on mount. Leave it readable if the app cannot start. */
+      html:has(.start), body:has(.start), #root:has(.start) {
+        height: auto;
+        overflow: visible;
+        background: #f7f6f2;
+      }
+      .start {
+        box-sizing: border-box;
+        max-width: 1060px;
+        padding: 0 clamp(20px, 5vw, 50px) 4rem;
+        margin: auto;
+        color: #191917;
+        font: 16px/1.65 system-ui, sans-serif;
+        overflow-wrap: anywhere;
+      }
+      .start header, .start nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+      .start header { justify-content: space-between; border-bottom: 1px solid #d8d6cd; padding: 20px 0; }
+      .start strong { font-size: 21px; }
+      .start a { color: #aa2824; text-underline-offset: 4px; font-weight: 600; }
+      .start article { padding: clamp(28px, 5vw, 56px) 0; border-bottom: 1px solid #d8d6cd; }
+      .start article > :first-child { font-size: clamp(27px, 4vw, 44px); line-height: 1.2; margin: 0; }
+      .start p { margin: 10px 0 0; max-width: 70ch; color: #50504a; }
+      .start article > p { font-size: 18px; }
+      .start article > p[lang] { font-size: 16px; }
+      .start .answers { display: grid; gap: 24px 40px; margin: 30px 0 22px; }
+      .start section > :first-child { font-size: 18px; line-height: 1.4; margin: 0; }
+      @media (min-width: 760px) {
+        .start .answers { grid-template-columns: 1fr 1fr; }
+      }
+    </style>
     <script type="module" crossorigin src="./studio-assets/index-BxwKNbQ1.js"></script>
     <link rel="stylesheet" crossorigin href="./studio-assets/index-BzmWoqDF.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="start">
+        <header>
+          <strong>CleanScan 净扫台</strong>
+          <nav>
+            <a href="#en">English</a>
+            <a href="https://github.com/xixihhhh/cleanscan">GitHub</a>
+          </nav>
+        </header>
+        <article id="zh-CN" lang="zh-CN">
+          <h1>把做过的试卷整理成一册空白练习卷</h1>
+          <p>试卷去手写、文件夹批量扫描和错题排版都在本机完成。先用样例看清去掉了哪些笔迹，再处理整本试卷。</p>
+          <p lang="en">Scan a folder, remove red and blue handwriting, and lay out a fresh answer sheet locally. Compare one page with its original before applying a preset to the whole set.</p>
+          <div class="answers">
+            <section>
+              <h2>怎样去掉红笔和蓝笔，又保留题目？</h2>
+              <p>选择试卷预设，分别打开红笔和蓝笔擦除。拖动对照帘，放大检查题号、小数点和彩色插图。同色笔迹和印刷内容可能一起被擦掉，请人工核对，用保护笔刷标出要保留的部分，再手动擦除残留。</p>
+            </section>
+            <section>
+              <h2>怎样把文件夹里的照片排成小册子？</h2>
+              <p>导入文件夹后，子目录中的页面按文件名自然排序，第 2 页排在第 10 页前。拖动缩略图或用上下按钮重排，检查四角和阴影后再批量套用预设。整本 A4 PDF 无损保存处理后的像素。浏览器导入大图时会把长边限制到 2200 像素，请另存原件。</p>
+            </section>
+            <section>
+              <h2>可以给错题加点阵或横线答题纸吗？</h2>
+              <p>框选要重练的题目，选择答题区的留白比例，切换空白、点阵或横线。点阵默认间距 5 毫米，横线默认 8 毫米，可在 2 到 12 毫米间调整。用 150 或 300 DPI 预览拼版，再导出 PNG 或 PDF。</p>
+            </section>
+            <section>
+              <h2>离线 PWA 和命令行工具要分别安装吗？</h2>
+              <p>首次联网打开网页并等缓存完成，保留站点数据后即可离线扫描和导出。图片留在本机。使用 CLI 还需安装 Node.js 20 或以上版本，以及 fflate、jpeg-js 和 pngjs 等依赖。断网前先完成安装，再调用本地的 cleanscan 命令。</p>
+            </section>
+          </div>
+          <a href="https://github.com/xixihhhh/cleanscan/blob/main/README.zh-CN.md">阅读完整使用指南</a>
+        </article>
+        <article id="en" lang="en">
+          <h2>Turn marked exams into a practice booklet</h2>
+          <div class="answers">
+            <section>
+              <h3>How do I remove pen marks without losing a question?</h3>
+              <p>Use the exam preset and switch red and blue pen removal on separately. Drag the comparison slider over decimals and diagrams. Handwriting and print in the same ink can disappear together. Check each page by eye, protect important marks and brush away any remaining notes.</p>
+            </section>
+            <section>
+              <h3>Can I reorder a folder of scans and keep the pages sharp?</h3>
+              <p>Import the folder, including subfolders. Page 2 sorts before page 10. Move thumbnails into reading order, check page corners and shadows, then apply the preset across the batch. The A4 booklet PDF encodes the processed pixels losslessly. Large images are resized to a 2200-pixel long edge on import, so keep the originals.</p>
+            </section>
+            <section>
+              <h3>How do I make a ruled or dot-grid answer sheet?</h3>
+              <p>Select questions and set aside space below each one. Choose blank paper, a 5 mm dot grid or 8 mm ruled lines. Adjust spacing from 2 to 12 mm and preview at 150 or 300 DPI before exporting a PNG or PDF.</p>
+            </section>
+            <section>
+              <h3>What needs to be installed before going offline?</h3>
+              <p>Open the PWA online once and let it finish caching. Scanning and export work locally while that cache remains. For the separate CLI, install Node.js 20 or later and the fflate, jpeg-js and pngjs dependencies before disconnecting. Then run the installed cleanscan command.</p>
+            </section>
+          </div>
+          <a href="https://github.com/xixihhhh/cleanscan/blob/main/README.md">Read the full guide</a>
+        </article>
+        <noscript>
+          <p lang="zh-CN">启用 JavaScript 即可打开扫描工作台。</p>
+          <p lang="en">Enable JavaScript to open the scanner.</p>
+        </noscript>
+      </main>
+    </div>
   </body>
 </html>

@@ -41,6 +41,7 @@ const precacheUrls = [
 const buildHash = crypto
   .createHash('sha256')
   .update(`${VERSION}:${precacheUrls.join('|')}`)
+  .update(fs.readFileSync(path.join(DOCS_DIR, 'index.html')))
   .digest('hex')
   .slice(0, 8);
 
@@ -53,7 +54,9 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) => cache.addAll(
+        PRECACHE_URLS.map((path) => new Request(new URL(path, self.registration.scope), { cache: 'reload' }))
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -84,7 +87,7 @@ self.addEventListener('fetch', (event) => {
   // Never store a deep link, error page or query result over the installed shell.
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(async () => {
+      fetch(new Request(request, { cache: 'reload' })).catch(async () => {
         const cache = await caches.open(CACHE_NAME);
         return (await cache.match('./index.html')) || offline();
       })

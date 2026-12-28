@@ -1,6 +1,6 @@
 /* CleanScan v0.5.0 — Cache-First Offline PWA Service Worker */
 const CACHE_PREFIX = 'cleanscan-pwa-';
-const CACHE_NAME = 'cleanscan-pwa-v0.5.0-bb06c532';
+const CACHE_NAME = 'cleanscan-pwa-v0.5.0-080f977e';
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -18,7 +18,9 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) => cache.addAll(
+        PRECACHE_URLS.map((path) => new Request(new URL(path, self.registration.scope), { cache: 'reload' }))
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -49,7 +51,7 @@ self.addEventListener('fetch', (event) => {
   // Never store a deep link, error page or query result over the installed shell.
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(async () => {
+      fetch(new Request(request, { cache: 'reload' })).catch(async () => {
         const cache = await caches.open(CACHE_NAME);
         return (await cache.match('./index.html')) || offline();
       })
