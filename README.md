@@ -29,7 +29,9 @@
 
 Scanning a child's exam paper to print a blank re-test sheet, or photographing a stamped business contract at home, shouldn't force you to upload private documents to commercial clouds, sit through ads, or pay subscriptions just to remove watermarks.
 
-**CleanScan** ships real deterministic pixel-level computer vision in pure TypeScript — running **100% inside local browser RAM** (zero external network requests, verifiable in DevTools) and in a cross-platform **Node.js CLI** with zero native dependencies.
+**Browser PWA** — Open the studio online once and let it finish caching. You can then scan and export fully offline while the cache is available. Images stay in your browser and are never sent to third parties.
+
+**Node.js CLI** — Batch processing runs locally after installation. The CLI uses JavaScript dependencies and needs no native compilation.
 
 ---
 
@@ -107,7 +109,7 @@ cleanscan compose ./questions --answer-style dot-grid --answer-spacing 6 --answe
 
 ## CLI & Local Server
 
-Run directly with Node.js `>= 20` directly from the GitHub Release tarball (zero setup, no npm registry required):
+Use Node.js 20 or later. Installing from source or a GitHub Release `.tgz` requires npm to resolve three runtime dependencies, `fflate`, `jpeg-js` and `pngjs`. A fresh `npx` run downloads the archive from GitHub and normally fetches dependencies from the npm registry or your configured mirror. For offline work, install the CLI and its dependencies in advance, then run `cleanscan` locally.
 
 ```bash
 # Run built-in realistic demo (generates before/after PNGs + 2-page A4 PDF + optional ZIP)

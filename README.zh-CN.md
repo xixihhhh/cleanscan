@@ -29,9 +29,9 @@
 
 家长想把孩子做过的试卷还原成空白卷重练、上班族想把盖有公章的纸质合同拍成干净的 PDF 归档——不该被迫把隐私文件上传到商业云端，也不该为了去水印而按月付费。
 
-**净扫台（CleanScan）** 用纯 TypeScript 实现了真正的像素级计算机视觉引擎：
-- **网页工作台（GitHub Pages / 离线包）**：所有像素算法 100% 在本地浏览器内存中完成，断网可用，浏览器开发者工具可验证 **0 外部网络请求**。
-- **跨平台 CLI（零配置 Release 直跑）**：无原生 C++ 编译依赖，直接通过 `npx -y --package <release-tgz> cleanscan` 在 macOS / Linux / Windows 上批量去手写、拼版 A4 错题卷与启动本地离线服务。
+**网页工作台（PWA）** 首次联网打开并完成缓存后，只要缓存还在，就能完全离线扫描和导出。图片只在本地浏览器中处理，不会上传给第三方。
+
+**跨平台 CLI** 安装好依赖后，可在本机批量去手写、拼版 A4 错题卷或启动本地服务，无需编译原生模块。
 
 ---
 
@@ -108,7 +108,7 @@ cleanscan compose ./questions --answer-style dot-grid --answer-spacing 6 --answe
 
 ## 命令行 CLI 与本地离线服务
 
-需要 Node.js `>= 20`，直接从 GitHub Release 离线包免安装运行（零 404，无需 npm 源）：
+需要 Node.js 20 或更高版本。从源码或 GitHub Release 的 `.tgz` 安装 CLI 时，npm 都需要解析 `fflate`、`jpeg-js` 和 `pngjs` 三项运行时依赖。首次运行下方 `npx` 命令需从 GitHub 下载发行包，通常还需访问 npm 源或配置的镜像来获取依赖。要断网使用，请提前装好 CLI 和依赖，再直接运行本机的 `cleanscan`。
 
 ```bash
 # 生成内置高仿真样张并演示清洗、2 页 A4 PDF 与批量 ZIP 导出
